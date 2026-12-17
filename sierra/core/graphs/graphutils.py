@@ -8,6 +8,13 @@
 import pathlib
 import typing as tp
 import logging
+import os
+import resource
+import psutil
+import contextlib
+import gc
+import time
+import tracemalloc
 
 # 3rd party packages
 import holoviews as hv
@@ -22,28 +29,138 @@ from sierra.core import config, utils, storage
 _logger = logging.getLogger(__name__)
 
 
+_WARN_RETAINED_MB = 20
+_WARN_PEAK_MB = 1024
+
+
+def _uss_mb() -> float:
+    if psutil is None:
+        return float("nan")
+    return psutil.Process().memory_full_info().uss / 2**20
+
+
+def _peak_mb() -> float:
+    # Lifetime peak RSS of this process; KB on Linux.
+    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+
+
+def _element_size(plot) -> str:
+    try:
+        if isinstance(plot, hv.Graph):
+            return f"nodes={len(plot.nodes)} edges={len(plot)}"
+        return f"rows={len(plot)}"
+    except Exception:
+        return "size=?"
+
+
+def _hv_opt_trees() -> int:
+    # Private holoviews API; diagnostic use only.
+    try:
+        return len(hv.Store._custom_options.get(hv.Store.current_backend, {}))
+    except Exception:
+        return -1
+
+
+@contextlib.contextmanager
+def _save_diagnostics(plot, output_fpath, backend: str):
+    """Helpful diagnostic logging for each time we save a graph.
+
+    To catch if/when memory leaks are happening, so that I can fix them when
+    they happen rather than only the next time I do large-scale imagizing.
+    """
+    try:
+        size = _element_size(plot)
+        uss0, peak0 = _uss_mb(), _peak_mb()
+    except Exception:
+        _logger.exception("Diagnostics setup failed (save unaffected)")
+        yield
+        return
+
+    t0 = time.perf_counter()
+    try:
+        yield
+    finally:
+        try:
+            _report(output_fpath, backend, size, uss0, peak0, t0)
+        except Exception:
+            _logger.exception("Diagnostics failed (save unaffected)")
+
+
+def _report(output_fpath, backend, size, uss0, peak0, t0) -> None:
+    dt = time.perf_counter() - t0
+    gc.collect()
+    uss1, peak1 = _uss_mb(), _peak_mb()
+    retained = uss1 - uss0
+    try:
+        out_kb = output_fpath.stat().st_size / 1024
+    except OSError:
+        out_kb = float("nan")
+
+    _logger.trace(
+        "pid=%d backend=%s %s t=%.2fs "
+        "uss=%.0f->%.0fMB (retained %+.1fMB) peak=%.0fMB%s "
+        "figs=%d hv_opt_trees=%d gc_objs=%d out=%.0fKB file=%s",
+        os.getpid(),
+        backend,
+        size,
+        dt,
+        uss0,
+        uss1,
+        retained,
+        peak1,
+        " (new)" if peak1 > peak0 else "",
+        len(plt.get_fignums()),
+        _hv_opt_trees(),
+        len(gc.get_objects()),
+        out_kb,
+        output_fpath.name,
+    )
+
+    if retained > _WARN_RETAINED_MB:
+        _logger.warning(
+            "Retained %.1fMB for %s (%s): possible leak",
+            retained,
+            output_fpath.name,
+            size,
+        )
+    if peak1 > _WARN_PEAK_MB and peak1 > peak0:
+        _logger.warning(
+            "Peak %.0fMB for %s (%s): large input",
+            peak1,
+            output_fpath.name,
+            size,
+        )
+
+
+def ensure_backend(backend: str) -> None:
+    if backend not in hv.Store.renderers:
+        hv.extension(backend, inline=False, logo=False)
+    else:
+        hv.Store.set_current_backend(backend)
+
+
 def plot_save(plot: hv.Overlay, output_fpath: pathlib.Path, backend: str) -> None:
     output_fpath.parent.mkdir(parents=True, exist_ok=True)
+    with _save_diagnostics(plot, output_fpath, backend):
+        if backend == "matplotlib":
+            hv.save(
+                plot.opts(fig_inches=config.GRAPHS["fig_size"]),
+                output_fpath,
+                fig=config.GRAPHS["static_type"],
+                dpi=config.GRAPHS["dpi"],
+            )
+            plt.close("all")
+        elif backend == "bokeh":
+            fig = hv.render(plot)
 
-    if backend == "matplotlib":
-        hv.save(
-            plot.opts(fig_inches=config.GRAPHS["fig_size"]),
-            output_fpath,
-            fig=config.GRAPHS["static_type"],
-            dpi=config.GRAPHS["dpi"],
-        )
-        plt.close("all")
-    elif backend == "bokeh":
-        fig = hv.render(plot)
+            # 2025-12-02 [JRH]: We don't set dimensions, because that makes the
+            # interactive plots fixed size, which makes them unsuitable for
+            # embedding into webpages.
+            fig.sizing_mode = "scale_width"
 
-        # 2025-12-02 [JRH]: We don't set dimensions, because that makes the
-        # interactive plots fixed size, which makes them unsuitable for
-        # embedding into webpages.
-        fig.sizing_mode = "scale_width"
-
-        html = bokeh.embed.file_html(fig, resources=bokeh.resources.INLINE)
-        with utils.utf8open(output_fpath, "w") as f:
-            f.write(html)
+            html = bokeh.embed.file_html(fig, resources=bokeh.resources.INLINE)
+            with utils.utf8open(output_fpath, "w") as f:
+                f.write(html)
 
 
 def ofile_ext(backend: str) -> tp.Optional[str]:

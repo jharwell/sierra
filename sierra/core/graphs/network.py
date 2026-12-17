@@ -42,7 +42,7 @@ def generate(  # noqa: PLR0913
     Generate a network (graph) plot from a ``.graphml`` file, using networkx.
 
     """
-    hv.extension(backend, inline=False, logo=False)
+    graphutils.ensure_backend(backend)
 
     ofile_ext = graphutils.ofile_ext(backend)
     input_fpath = pathset.input_root / (input_stem + ".graphml")
@@ -114,7 +114,6 @@ def generate(  # noqa: PLR0913
         "Graph written to <batchroot>/%s",
         output_fpath.relative_to(pathset.batchroot),
     )
-    return True
 
 
 def _build_plot(G: nx.Graph, layout: str) -> tuple:

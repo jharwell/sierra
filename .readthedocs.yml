@@ -13,6 +13,8 @@ build:
     - graphviz
     - default-jre
   jobs:
+    post_checkout:
+    - git fetch --unshallow --tags || true
     post_install:
       - pip install uv
       - UV_PROJECT_ENVIRONMENT=$READTHEDOCS_VIRTUALENV_PATH uv sync --group docs

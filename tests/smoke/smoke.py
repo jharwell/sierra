@@ -259,7 +259,6 @@ def plugin_argos_imagize(session):
         .set("--batch-criteria", "population_size.Linear1.C1")
         .set_multi("--proc", ["proc.statistics", "proc.imagize", "proc.collate"])
         .set_multi("--prod", ["prod.render", "prod.graphs"])
-        .set("--project-rendering")
         # Run VERY short sim to minimize CI time
         .set("--exp-setup", "exp_setup.T5.K5")
         .pipeline(1, 2, 3, 4)
@@ -304,7 +303,9 @@ def plugin_argos_cmdline(session):
             ), f'{template_file} missing quantity="10"'
 
 
-@nox.session(python=env.VERSIONS, tags=["smoke", "engine", "yamlsim", "presence", "grpb"])
+@nox.session(
+    python=env.VERSIONS, tags=["smoke", "engine", "yamlsim", "presence", "grpb"]
+)
 @env.session_setup
 @env.session_teardown
 def plugin_yamlsim_imagize(session):

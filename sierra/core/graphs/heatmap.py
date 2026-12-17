@@ -256,30 +256,62 @@ def generate_numeric(  # noqa: PLR0913,PLR0917
         )
         return False
 
-    # Convert to pandas for holoviews
-    df_pd = df.to_pandas()
+        # Transpose if requested: swap everything tied to each axis
+    if transpose:
+        xcol, ycol = ycol, xcol
+        xlabel, ylabel = ylabel, xlabel
+        xticks, yticks = yticks, xticks
+        xticklabels, yticklabels = yticklabels, xticklabels
 
-    # Transpose if requested
-    kdims = [ycol, xcol] if transpose else [xcol, ycol]
+    def _relabel(frame, col, values, labels):
+        # Map each unique value in col to a display string. Values without an
+        # explicit label fall back to str(value).
+        cats = sorted(frame[col].unique().to_list())
+        mapping = {c: str(c) for c in cats}
 
-    dataset = hv.Dataset(df_pd, kdims=kdims, vdims=zcol)
+        if labels is not None:
+            in_data = values is not None and all(
+                any(abs(c - v) < 1e-9 for c in cats) for v in values
+            )
+            if in_data:
+                # Tick values are actual column values: match by value
+                for v, label in zip(values, labels):
+                    c = min(cats, key=lambda k: abs(k - v))
+                    mapping[c] = label
+            elif len(labels) == len(cats):
+                # Column holds indices (or values the ticks don't match):
+                # assign labels to cells in sorted order
+                mapping = dict(zip(cats, labels))
+            else:
+                _logger.warning(
+                    "%s: %d tick labels for %d cells, and tick values don't "
+                    "match column values; using raw values",
+                    col,
+                    len(labels),
+                    len(cats),
+                )
+
+        if len(set(mapping.values())) != len(mapping):
+            _logger.warning(
+                "%s: duplicate tick labels; cells with the same label will merge",
+                col,
+            )
+        return frame.with_columns(
+            pl.col(col).replace_strict(mapping, return_dtype=pl.String)
+        )
+
+    # Sort numerically BEFORE converting to strings: HoloViews keeps
+    # first-appearance order for string categories.
+    df = df.sort([xcol, ycol])
+    df = _relabel(df, xcol, xticks, xticklabels)
+    df = _relabel(df, ycol, yticks, yticklabels)
 
     # Plot heatmap, without showing the Z-value in each cell, which generally
     # obscures things more than it helps. Plus, statistical significance isn't
     # observable from a heatmap, so numerical values are kind of moot.
-    plot = hv.HeatMap(dataset, kdims=[xcol, ycol], vdims=[zcol])
+    plot = hv.HeatMap(df.to_pandas(), kdims=[xcol, ycol], vdims=[zcol])
     if backend == "matplotlib":
         plot.opts(show_values=False)
-
-    if not xticks:
-        xticks = dataset.data[xcol]
-    if not yticks:
-        yticks = dataset.data[ycol]
-    # Add X,Y ticks
-    if xticklabels:
-        plot.opts(xticks=list(zip(xticks, xticklabels)))
-    if yticklabels:
-        plot.opts(yticks=list(zip(yticks, yticklabels)))
 
     # Add labels
     plot.opts(xlabel=xlabel)

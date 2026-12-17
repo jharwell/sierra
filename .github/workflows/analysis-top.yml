@@ -6,6 +6,11 @@ name: Analysis Top-level
 #   to runners at bay.
 # - On pushes.
 on:
+  # Adding a branches filter automatically ignores all tag pushes, which we want
+  # so pushing a release tag doesn't redundantly trigger this pipeline.
+  branches:
+    - '**'
+
   push:
     paths:
       - 'sierra/**'

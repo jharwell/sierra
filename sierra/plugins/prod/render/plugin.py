@@ -127,7 +127,9 @@ def _from_engine(
 
         for run in exp.iterdir():
             engine = cmdopts["engine"].split(".")[1]
-            frames_leaf = tp.cast(types.StrDict, config.RENDERING[engine])["frames_leaf"]
+            frames_leaf = tp.cast(types.StrDict, config.RENDERING[engine])[
+                "frames_leaf"
+            ]
             output_path = output_dir / (run.name + str(config.RENDERING["format"]))
             opts = {
                 "exp_root": pathset.imagize_root / exp.name,

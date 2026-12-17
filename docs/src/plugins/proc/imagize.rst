@@ -14,6 +14,14 @@ files into images) are detailed in this section. Imagize inputs are treated as
 snapshots of data over time, and after being be turned into image files in stage
 3 they can be rendered into videos in stage 4 (see :ref:`plugins/prod/render`).
 
+.. IMPORTANT::
+
+   Generating the images for each experiment does not happen automatically as
+   part of stage 3 because it can take a LONG time and is idempotent. You should
+   only pass ``--proc proc.imagize`` the first time you run stage 3 after
+   running stage 2.
+
+
 .. _plugins/proc/imagize/req:
 
 Requirements
@@ -38,23 +46,10 @@ turn them into images and render them:
   plugin <plugins/storage>`.
 
 - The name of the subdir of ``main.run.output_leaf`` has a corresponding entry
-  in ``graphs.yaml``. This is to enable selective imagizing of graphs, so that
-  you don't get bogged down if you want to capture imagizing data en masse, but
-  only render some of it to videos later. See :ref:`plugins/prod/graphs`
-  for details.
-
-SIERRA can render data into either:
-
-- :func:`Heatmaps <~sierra.core.graphs.heatmap>`
-- :func:`Network graphs <~sierra.core.graphs.network>`
-
-
-.. IMPORTANT::
-
-   Generating the images for each experiment does not happen automatically as
-   part of stage 3 because it can take a LONG time and is idempotent. You should
-   only pass ``--proc proc.imagize`` the first time you run stage 3 after
-   running stage 2.
+  in the ``imagize`` section of ``graphs.yaml``. This is to enable selective
+  imagizing of graphs, so that you don't get bogged down if you want to capture
+  imagizing data en masse, but only render some of it to videos later. See
+  :ref:`plugins/prod/graphs` for details.
 
 .. _plugins/proc/imagize/ordering:
 
@@ -70,11 +65,9 @@ Usage
 =====
 
 This plugin can be selected by adding ``proc.imagize`` to the list passed to
-``--proc``.
-
-This plugin creates ``<batchroot>/imagize`` when active. All images generated
-during stage 3 accrue under this root directory. Each experiment will get their
-own subdirectory in this root for their images. E.g.::
+``--proc``. This plugin creates ``<batchroot>/imagize`` when active. All images
+generated during stage 3 accrue under this root directory. Each experiment will
+get their own subdirectory in this root for their images. E.g.::
 
   | -- <batchroot>
        |-- imagize
@@ -99,12 +92,31 @@ This plugin currently supports two different types of imagizing:
   run, which can be a lot!
 
 Cmdline Interface
------------------
+=================
 
 .. sphinx_argparse_cli::
    :module: sierra.plugins.proc.imagize.cmdline
    :func: sphinx_cmdline_stage3
    :prog: sierra
+
+Configuration
+=============
+
+This plugin is mostly configured via a ``graphs.yaml`` in the :term:`Project`
+config root. The file is structured as follows:
+
+.. code-block:: YAML
+
+    imagize:
+       - ...
+       - ...
+       - ...
+
+Note that unlike the configuration for :ref:`the graph generation
+plugin<plugins/prod/graphs>`, there are no categories currently supported for
+imagizing; this may be changed in the future. See the configuration blocks for
+heatmap and network graphs in the graph generation plugin for specifics on YAML
+configuration for each graph type.
 
 Examples
 ========

@@ -19,6 +19,11 @@ name: Coverage Top-level
 # hatch-vcs reads the tag and builds exactly 1.5.16; the release job tags the
 # GitHub release to match.
 on:
+  # Adding a branches filter automatically ignores all tag pushes, which we want
+  # so pushing a release tag doesn't redundantly trigger this pipeline.
+  branches:
+    - '**'
+
   push:
     paths:
       - 'sierra/**'

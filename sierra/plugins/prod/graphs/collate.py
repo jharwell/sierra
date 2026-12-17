@@ -220,7 +220,7 @@ class GraphCollator:
         # Always do the base, even if distribution stats are disabled.
         #
         # NOTE: copy the exts dict rather than aliasing it.
-        center = self.cmdopts["center"]
+        center = self.cmdopts.get("center", "mean")
         # We have to test for membership, because it is perfectly valid to run
         # this plugin with deterministic data which has fake/pseudo stats; i.e.,
         # the proc.statistics plugin is not active.

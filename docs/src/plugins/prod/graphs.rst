@@ -178,7 +178,7 @@ Cmdline Interface
    :func: sphinx_cmdline_multistage
    :prog: sierra
 
-Configuration
+nConfiguration
 =============
 
 This plugin is mostly configured via a ``graphs.yaml`` in the :term:`Project`
@@ -299,11 +299,6 @@ this plugin is below. Unless stated otherwise, all keys are required.
       .. literalinclude:: heatmap.yaml
 
    .. tab-item:: Network
-
-      .. NOTE:: Network graphs read a ``.graphml`` file (``<src>.graphml``
-                in the experiment's statistics directory) rather than a ``.csv``
-                like every other graph type, so the file must have been produced
-                by an earlier stage.
 
       .. literalinclude:: network.yaml
 

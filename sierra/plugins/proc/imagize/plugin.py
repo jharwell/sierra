@@ -87,7 +87,7 @@ def proc_batch_exp(
     # chunksize kills all the child threads periodically, which fixes the leak
     # problem, for now.
     _logger.debug("Starting %s workers, method=%s", parallelism, mp.get_start_method())
-    with mp.Pool(processes=parallelism, maxtasksperchild=1) as pool:
+    with mp.Pool(processes=parallelism, maxtasksperchild=50) as pool:
         processed = pool.starmap_async(_worker, tasks, chunksize=10)
 
         _logger.debug("Waiting for workers to finish")
