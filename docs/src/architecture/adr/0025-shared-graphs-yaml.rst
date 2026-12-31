@@ -38,8 +38,7 @@ Rejected alternatives
   How it was done until 2025. Fewer configuration files is a good thing, and
   there was already some overlap between them. One file is still fine for now.
 
-  *Revisit if:* deliverable configuration is reworked for 2.0. :ref:`roadmap`
-  lists one file per plugin as the target, which would supersede this record.
+  *Revisit if:* sharing one file gets in the way of a plugin.
 
 **List all sections in one plugin**
   That plugin would have to import the others, and be updated for each new one,

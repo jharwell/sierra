@@ -14,7 +14,7 @@ into :term:`Processed Output Data` ready for graph generation in stage 4.
 Processing is driven by the ``--proc`` plugin chain: one or more plugin names
 passed in order, each executed sequentially. The default chain is
 ``proc.statistics proc.collate``. For what each built-in plugin does, see
-:ref:`tutorials/plugins/proc`. For the data quality and resource options
+:ref:`plugins/proc`. For the data quality and resource options
 that apply across all plugins, see :ref:`reference/cli`.
 
 .. _user-guide/postprocessing/chain:

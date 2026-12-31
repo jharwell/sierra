@@ -36,4 +36,4 @@ These files will be populated as you go through the rest of the tutorial.
          .. include:: plugin.rst
 
 #. Put ``$HOME/git/plugins`` on your :envvar:`SIERRA_PLUGIN_PATH`. Then
-   your plugin can be selected as ``--proc=plugins.shinyrock``.
+   your plugin can be selected as ``--prod=plugins.shinyrock``.

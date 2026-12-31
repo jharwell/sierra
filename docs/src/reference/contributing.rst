@@ -106,9 +106,7 @@ Mapped to documentation sections:
           ↓
     Plugins
           ↓
-    Architecture
-          ↓
-    Reference
+    Reference (including Architecture and the API)
 
 Each section answers a **different type of question**. Contributors should
 ensure that new documentation fits the purpose of its section.
@@ -288,7 +286,8 @@ intended for:
 - maintainers
 - advanced users
 
-These pages may reference:
+In the navigation, it is under **Reference**, next to the API reference. These
+pages may reference:
 
 - concepts
 - plugins
@@ -322,6 +321,7 @@ include:
 - terminology definitions
 
 Reference documentation should **not contain tutorials or explanations**.
+Explanations of how SIERRA works go in the Architecture section.
 
 
 Rules for Adding New Documentation

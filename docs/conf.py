@@ -171,6 +171,8 @@ autoapi_dirs = ["../sierra"]
 autoapi_ignore = ["*flycheck*"]
 # autoapi_keep_files = True
 autoapi_generate_api_docs = True
+# Linked from the reference section instead of getting its own top-level entry.
+autoapi_add_toctree_entry = False
 autoapi_options = [
     "members",
     # 'private-members',

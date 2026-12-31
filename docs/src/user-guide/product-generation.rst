@@ -13,7 +13,7 @@ Stage 4 transforms :term:`Processed Output Data` files into deliverables:
 graphs, videos, or any other output a custom plugin produces. Generation is
 driven by the ``--prod`` plugin chain: one or more plugin names passed in
 order, each executed sequentially. The default chain is ``prod.graphs``. For
-what each built-in plugin does, see :ref:`tutorials/plugins/prod`. For the
+what each built-in plugin does, see :ref:`plugins/prod`. For the
 graph formatting and resource options that apply across plugins, see
 :ref:`reference/cli`.
 

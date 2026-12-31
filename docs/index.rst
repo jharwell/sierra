@@ -126,5 +126,4 @@ Demos
    src/tutorials/project/index
    src/tutorials/plugins/index
    src/plugins/index
-   src/architecture/index
    src/reference/index

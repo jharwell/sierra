@@ -475,7 +475,7 @@ Compare a single controller across all scenarios it has been run on:
    --pipeline 5 \
    --across=scenarios \
    --spread=conf95 \
-   --bc-univar \
+   --bc-cardinality=1 \
    --things=foraging.footbot_foraging
 
 SIERRA finds all scenarios the ``foraging.footbot_foraging`` controller has been
@@ -497,7 +497,7 @@ Compare multiple controllers in the scenarios they have all been run on:
    --pipeline 5 \
    --across=controllers \
    --spread=conf95 \
-   --bc-univar \
+   --bc-cardinality=1 \
    --things=foraging.footbot_foraging,foraging.footbot_foraging-slow
 
 SIERRA finds all scenarios where *both* controllers have been run and generates
