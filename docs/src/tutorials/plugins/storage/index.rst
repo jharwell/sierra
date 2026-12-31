@@ -52,7 +52,7 @@ These files will be populated as you go through the rest of the tutorial.
          it or not as an *output* format. Some examples of output formats SIERRA
          currently supports:
 
-         - ``pd.DataFrame``
+         - ``pl.DataFrame``
          - ``nx.Graph``
 
          .. code-block:: python
@@ -67,7 +67,7 @@ These files will be populated as you go through the rest of the tutorial.
    actually required or not is dependent on the output formats that your plugin
    supports:
 
-   - ``pd.DataFrame`` -> ``df_read()/df_write()`` are required.
+   - ``pl.DataFrame`` -> ``df_read()/df_write()`` are required.
 
    - ``nx.Graph`` -> ``graph_read()/graph_write()`` are required.
 
@@ -78,7 +78,7 @@ These files will be populated as you go through the rest of the tutorial.
 
          .. code-block:: python
 
-            def df_read(path: pathlib.Path, **kwargs) -> pd.DataFrame:
+            def df_read(path: pathlib.Path, **kwargs) -> pl.DataFrame:
                 """
                 Return a dataframe containing the contents of the input format
                 at the specified path.  For other storage methods (e.g.
@@ -90,7 +90,7 @@ These files will be populated as you go through the rest of the tutorial.
 
          .. code-block:: python
 
-            def df_write(df: pd.DataFrame, path: pathlib.Path, **kwargs) -> None:
+            def df_write(df: pl.DataFrame, path: pathlib.Path, **kwargs) -> None:
                 """
                 Write a dataframe to the specified path.  For other storage
                 methods (e.g. database), you can use a function of the path way

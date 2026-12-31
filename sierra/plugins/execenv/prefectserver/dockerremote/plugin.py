@@ -94,11 +94,14 @@ class BatchShellCmdsGenerator(bindings.IBatchShellCmdsGenerator):
         # to set the queue/pool--it is inferred from the flow you are running.
         flow_cmd = (
             "prefect deployment run sierra/dockerremote "
-            '--params=\'{{"input_root": "{0}","scratch_root": "{1}"}}\' --watch'
+            '--params=\'{{"cmdfile": "{0}","scratch_root": "{1}"}}\' --watch'
         )
         # Since this execenv is batch level, so are the outputs and scratch
         # dirs.
-        flow = flow_cmd.format(exec_opts["batch_root"], exec_opts["batch_scratch_root"])
+        flow = flow_cmd.format(
+            exec_opts["cmdfile_stem_path"] + exec_opts["cmdfile_ext"],
+            exec_opts["batch_scratch_root"],
+        )
         spec = types.ShellCmdSpec(cmd=flow, shell=True, wait=True)
 
         return [spec]

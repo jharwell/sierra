@@ -3,8 +3,6 @@ import argparse
 import logging
 import pathlib
 
-import implements
-
 from sierra.core.experiment import bindings, definition
 from sierra.core.variables import batch_criteria as bc
 from sierra.core import types, utils

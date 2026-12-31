@@ -76,6 +76,7 @@ version to maintain clear and scalable docs:
 - **Tutorials demonstrate real tasks**
 - **Plugins describe system components**
 - **Architecture explains implementation**
+- **Decision records explain why**
 - **Reference provides lookup documentation**
 
 Following these guidelines will ensure SIERRA documentation remains
@@ -298,6 +299,17 @@ Owned by the **Architecture section**::
   execution model
   plugin system internals
   system design
+  decision records
+
+Decision Records
+~~~~~~~~~~~~~~~~
+
+The reasons behind a decision, and what was rejected, go in a record in
+:ref:`arch/adr`, and nowhere else. Other pages say *what* SIERRA does. Give the
+gist of the reason in a sentence, and link to the record.
+
+Read the relevant records before changing how SIERRA behaves. A change which
+makes or reverses a decision includes a record.
 
 Reference
 ---------
@@ -322,6 +334,8 @@ Before adding a new page, ask:
 3. Is this documenting a **specific plugin**?
 4. Is this explaining **internal implementation**?
 5. Is this a **reference lookup page**?
+6. Is this explaining **why** something is the way it is? Then it is a
+   :ref:`decision record <arch/adr>`.
 
 Then place the documentation accordingly.
 

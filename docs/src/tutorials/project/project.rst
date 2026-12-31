@@ -32,9 +32,9 @@ Before beginning, determine the following:
   robot), you probably will have to create a new execution environment
   plugin. See :ref:`tutorials/plugins/execenv` for details.
 
-The distinction between execution environments and engines is important, and
-gets to one of the core ways in which SIERRA was designed, so it is worth taking
-a moment to understand:
+The distinction between execution environments and engines is important, so it is
+worth taking a moment to understand (see :ref:`arch/adr/0015` for the reasons
+behind it):
 
   *Engines* are the thing you are building your software *against* (sort of like
   building against an API), while *execution environments* are the thing you

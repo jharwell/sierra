@@ -34,7 +34,7 @@ storage plugins which come with SIERRA; additional formats can be supported via
 
      - ``.csv``
 
-     - ``pd.DataFrame``
+     - ``pl.DataFrame``
 
    * - :ref:`plugins/storage/arrow`
 
@@ -42,7 +42,7 @@ storage plugins which come with SIERRA; additional formats can be supported via
 
      - ``.arrow``
 
-     - ``pd.DataFrame``
+     - ``pl.DataFrame``
 
    * - :ref:`plugins/storage/graphml`
 
@@ -68,7 +68,7 @@ Select the CSV format for all data I/O in stages 3-5.  This storage plugin can
 be selected via ``--storage=storage.csv``.  This is the default storage type
 which SIERRA will use if none is specified on the cmdline.
 
-Since this plugin produces ``pd.DataFrame`` objects, it is suitable for
+Since this plugin produces ``pl.DataFrame`` objects, it is suitable for
 processing numeric data.
 
 .. versionchanged:: 1.3.28
@@ -85,7 +85,7 @@ Select the `arrow format <https://arrow.apache.org/>`_ for all data I/O in
 stages 3-5.  This storage plugin can be selected via
 ``--storage=storage.arrow``.
 
-Since this plugin produces ``pd.DataFrame`` objects, it is suitable for
+Since this plugin produces ``pl.DataFrame`` objects, it is suitable for
 processing numeric data.
 
 .. _plugins/storage/graphml:

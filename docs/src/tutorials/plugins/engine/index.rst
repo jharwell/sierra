@@ -301,8 +301,6 @@ In ``generators/engine.py``, you may define the following functions:
 
             import typing as tp
 
-            import implements
-
             from sierra.core.experiment import bindings
             from sierra.core import types, utils
 
@@ -344,8 +342,6 @@ In ``generators/engine.py``, you may define the following functions:
 
             import typing as tp
 
-            import implements
-
             from sierra.core.experiment import bindings
             from sierra.core import types, utils
 
@@ -386,8 +382,6 @@ In ``generators/engine.py``, you may define the following functions:
 
             import typing as tp
             import pathlib
-
-            import implements
 
             from sierra.core.experiment import bindings
             from sierra.core.variables import batch_criteria as bc

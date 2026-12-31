@@ -118,7 +118,7 @@ To use:
 .. IMPORTANT::
 
    Rendering the heatmaps does not happen automatically every time as part of
-   stage 4 because it can take a LONG time and is idempotent. You should only
+   stage 4, since it can take a LONG time (see :ref:`arch/adr/0027`). You should only
    pass
    :ref:`--project-rendering<src/plugins/prod/render:sierra---project-rendering>`
    the first time you run stage 4 after having run stage 3 with ``--proc

@@ -6,16 +6,10 @@ Graph Generation
 
 This plugin generates graphs using holoviews during stage 4; any graph type
 supported by a holoviews backend can be selected with
-:ref:`--graphs-backend<src/plugins/prod/graphs:sierra---graphs-backend>`.  Since
-this plugin uses holoviews to do all the heavy lifting, you may wonder "Why wrap
-holoviews backends at all?" A wrapper of a wrapper would seem gratuitous at
-first glance. The reason is that SIERRA's wrapping here enables *declarative*
-generation graphs supported by any of the holoviews backends. If you used
-holoviews directly, you would have to change your python code to use a different
-backend, as well as to account for subtleties when switching between backends
-which are not yet ironed out in holoviews. SIERRA's declarative approach here
-enables you focus on your goal (what type of graph to generate, what you want on
-it, etc.), rather than the details of *how* that is implemented.
+:ref:`--graphs-backend<src/plugins/prod/graphs:sierra---graphs-backend>`.  Graphs
+are configured declaratively: you say what type of graph to generate and what you
+want on it, and SIERRA takes care of how each backend does that. See
+:ref:`arch/adr/0024` for why SIERRA wraps holoviews.
 
 .. _plugins/prod/graphs/packages:
 
@@ -339,8 +333,8 @@ this plugin is below. Unless stated otherwise, all keys are required.
    happened upstream in stage 3 (see :ref:`plugins/proc/collate`, which supports
    joining columns from several files into one collated output). A graph that
    needs data originally spread across files should point ``src`` at the
-   stage-3 output that already joined them. This keeps every product sourced
-   from a single file. For how this collation reshapes the data, see
+   stage-3 output that already joined them. See :ref:`arch/adr/0007` for why.
+   For how this collation reshapes the data, see
    :ref:`concepts/dataflow/stage4` and the data-shape note below.
 
 .. _plugins/prod/graphs/data-shapes:
@@ -382,10 +376,8 @@ debugging missing data.
 .. IMPORTANT:: Missing data (an experiment that ran but produced an empty or
    unusable source for a graph) is always recorded as **null/absent**, never as
    a synthesized ``0`` or ``-1``. A null appears in the collated CSV as an empty
-   field (``,,``), which is distinguishable downstream from a genuine
-   measurement of zero. This matters because any statistic (mean, quartile,
-   etc.) computed over the collated data would be silently corrupted by a
-   fabricated zero.
+   field (``,,``), so it can't be mistaken for a real measurement of zero. See
+   :ref:`arch/adr/0012`.
 
 .. IMPORTANT:: The wide (time-series) collation path assumes that all
    experiments in a batch share the same *starting* index/timepoint, so that

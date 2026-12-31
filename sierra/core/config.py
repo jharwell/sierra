@@ -232,6 +232,10 @@ GAZEBO = {
     "physics_iter_per_tick": 1000,
 }
 
-GNU_PARALLEL: types.StrDict = {"cmdfile_stem": "commands", "cmdfile_ext": ".txt"}
+GNU_PARALLEL: types.StrDict = {
+    "cmdfile_stem": "commands",
+    "cmdfile_partial_stem": "commands-partial",
+    "cmdfile_ext": ".txt",
+}
 
 ENGINE = {"ping_timeout": 10}  # seconds

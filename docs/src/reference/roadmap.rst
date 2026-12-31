@@ -551,7 +551,7 @@ Stage 1 Rewrite in Rust
 ------------------------
 
 Stage 1 (experiment generation) is a good candidate for a Rust rewrite: it
-does not depend on any "exotic" third-party libraries like pandas or holoviews,
+does not depend on any "exotic" third-party libraries like polars or holoviews,
 and a Rust implementation would substantially speed up generating large
 experiment batches. Other stages are less clear-cut candidates, since they do
 rely on such libraries.

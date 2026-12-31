@@ -19,6 +19,7 @@ import logging
 # Project packages
 from sierra.core import types, utils
 from sierra.core.experiment import bindings
+from sierra.plugins.execenv.hpc import partial
 
 _logger = logging.getLogger(__name__)
 
@@ -109,13 +110,18 @@ class BatchShellCmdsGenerator(bindings.IBatchShellCmdsGenerator):
             wait=True,
         )
 
+        # If only part of the batch should be run, the lines in the cmdfile for
+        # everything else are blank.
+        is_partial = self.cmdopts["exp_range"] is not None
+        cmd = partial.SKIP_BLANK if is_partial else ""
+
         parallel = (
             "parallel {2} "
             "--jobs {1} "
             "--results {4} "
             "--joblog {3} "
             "--sshloginfile {0} "
-            '--workdir {4} < "{5}"'
+            '--workdir {4} {6} < "{5}"'
         )
 
         log = pathlib.Path(exec_opts["batch_scratch_root"], "parallel.log")
@@ -127,7 +133,10 @@ class BatchShellCmdsGenerator(bindings.IBatchShellCmdsGenerator):
             log,
             exec_opts["batch_scratch_root"],
             exec_opts["cmdfile_stem_path"] + exec_opts["cmdfile_ext"],
+            cmd,
         )
+        if is_partial:
+            parallel = partial.with_exit_status(parallel, log)
         parallel_spec = types.ShellCmdSpec(cmd=parallel, shell=True, wait=True)
 
         return [unique_nodes, parallel_spec]

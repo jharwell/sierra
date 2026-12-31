@@ -45,7 +45,7 @@ own documentation, linked below.
      - :ref:`--storage<src/reference/cli:sierra---storage>`
      - How experimental output data is read from and written to disk in
        stages 3–5. Determines the in-memory representation (e.g.,
-       ``pd.DataFrame``, ``nx.Graph``) that processing and product plugins
+       ``pl.DataFrame``, ``nx.Graph``) that processing and product plugins
        receive. Defaults to ``storage.csv``.
 
    * - :ref:`Processors <plugins/proc>`

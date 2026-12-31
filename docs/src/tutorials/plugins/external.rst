@@ -31,20 +31,8 @@ can make it accessible in SIERRA in a number of different ways:
 - Put ``$HOME/git/organization/plugins`` on ``SIERRA_PLUGIN_PATH`` -> your
   plugin will be accessible as ``plugins.myplugin`` on the cmdline.
 
-You may wonder "Why use a plugin path at all? Why not just recursively search
-from /" ? There are a couple reasons:
-
-- SIERRA's schema for plugins is not guaranteed to be unique now
-  and forever in all cases, for all systems, etc.
-
-- Recursively searching from / can take *forever* on some systems making SIERRA
-  mostly unusable.
-
-- Only putting some subdirs under a common prefix on ``SIERRA_PLUGIN_PATH`` is a
-  good way to exclude certain plugins from loading; this is useful if you have
-  multiple plugins with the same name, or have a plugin which isn't working
-  currently and you want to effectively disable it from loading to continue on
-  with your work.
+For why SIERRA uses a path instead of searching the whole filesystem, see
+:ref:`arch/adr/0020`.
 
 Modifications to ``sys.path``
 -----------------------------

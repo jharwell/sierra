@@ -110,7 +110,7 @@ common workflows:
      if (Partial failure / resuming?) then (yes)
        :Run **--pipeline 2 ~--exec-resume**]
      else (no / fresh run)
-      :Run **--pipeline 2**]
+      :Run **--pipeline 2**\n(requires --exp-overwrite\nif outputs already exist)]
      endif
    else (no, outputs already exist)
    endif
@@ -148,12 +148,13 @@ Or to re-run stage 2 only, after fixing a crashed experiment:
 
 .. code-block:: bash
 
-   sierra ... --pipeline 2
+   sierra ... --pipeline 2 --exp-overwrite
 
 Stage N generally requires stage N-1 to have completed successfully — running
 stage 4 against missing stage 3 outputs will crash or produce empty
 graphs. Stages 3 and 4 are idempotent and freely overwrite their own outputs;
-stage 2 is not. See :ref:`--pipeline <src/reference/cli:sierra---pipeline>` for the full
+stage 2 is not, and aborts if there are already outputs for an experiment it
+would run. See :ref:`--pipeline <src/reference/cli:sierra---pipeline>` for the full
 option reference.
 
 .. _user-guide/running-experiments/partial:
@@ -169,7 +170,9 @@ full batch:
 .. code-block:: bash
 
    # Re-run only experiments 2 and 3 (0-based) from a batch of 5
-   sierra ... --pipeline 2 --exp-range 2:3
+   sierra ... --pipeline 2 --exp-range 2:3 --exp-overwrite
+
+``--exp-overwrite`` isn't needed if those experiments have no outputs yet.
 
 The same range applies to stages 3 and 4 if passed there — only the
 specified experiments will be processed or graphed.
@@ -188,15 +191,15 @@ with the same arguments on the next invocation:
    sierra ... --pipeline 2 --exec-resume
 
 SIERRA skips any experimental run whose output directory already exists and runs
-only those that did not complete. Without ``--exec-resume``, re-running stage 2
-against an existing batch results in redundant work.
+only those that did not complete. Without ``--exec-resume``, stage 2
+aborts if any of the experiments already have outputs.
 
 .. _user-guide/running-experiments/overwrite:
 
 Starting a Batch Over
 =====================
 
-To discard and regenerate an existing batch experiment entirely, pass
+To regenerate and re-run an existing batch experiment entirely, pass
 :ref:`--exp-overwrite <src/reference/cli:sierra---exp-overwrite>`:
 
 .. code-block:: bash
@@ -205,10 +208,10 @@ To discard and regenerate an existing batch experiment entirely, pass
 
 .. warning::
 
-   This deletes stage 1 inputs and regenerates them from scratch. Any existing
-   stage 2 outputs will no longer correspond to the inputs that produced
-   them. Use only when you intend to re-run the full batch. See
-   :ref:`concepts/philosophy` for why SIERRA requires explicit permission for
+   This overwrites stage 1 inputs. Any existing stage 2 outputs will no longer
+   correspond to the inputs that produced them. Nothing is deleted first, so
+   files which aren't generated again are left in place. Use only when you intend to re-run the full batch. See
+   :ref:`arch/adr/0004` for why SIERRA requires explicit permission for
    this.
 
 .. _user-guide/running-experiments/rcfile:

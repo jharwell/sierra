@@ -505,7 +505,7 @@ class CoreCmdline(BaseCmdline):
                  flag overwrides the default behavior.  Provided to avoid
                  accidentally overwrite input/output files for an experiment,
                  forcing the user to be explicit with potentially dangerous
-                 actions.
+                 actions.  Not needed in stage 2 if you pass ``--exec-resume``.
                  """
             + self.stage_usage_doc([1, 2]),
             action="store_true",

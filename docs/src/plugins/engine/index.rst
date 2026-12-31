@@ -37,7 +37,7 @@ Requirements
    able to modify with SIERRA must be present in a single ``.launch``
    file. Other parameters you don't want to modify with SIERRA can be present in
    other ``.launch`` or ``.world`` files, and using the usual ``<include>``
-   mechanism. See also :ref:`concepts/philosophy`.
+   mechanism. See also :ref:`arch/adr/0002`.
 
 #. Within the template ``.launch`` file
    (:ref:`--expdef-template<src/reference/cli:sierra---expdef-template>`),

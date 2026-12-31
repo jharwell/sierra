@@ -34,7 +34,7 @@ class _GraphKind(tp.NamedTuple):
     """How to turn one validated graph definition into a rendered graph.
 
     Attributes:
-        cli_flag: The ``cmdopts`` key of the ``--project-no-XX`` flag which
+        cli_flag: The ``cmdopts`` key of the ``--graphs-no-XX`` flag which
                   suppresses this kind of graph.
 
         label: Human-readable plural name, used in progress logging.
@@ -360,7 +360,7 @@ class _ExpGraphGenerator:
         """Generate all enabled intra-experiment graphs for one experiment.
 
         Each graph type in :data:`KINDS` is generated in turn, unless
-        suppressed by its ``--project-no-XX`` cmdline flag.
+        suppressed by its ``--graphs-no-XX`` cmdline flag.
         """
         utils.dir_create_checked(pathset.graph_root, exist_ok=True)
 

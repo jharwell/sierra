@@ -188,10 +188,6 @@ class BatchExpRunner:
         now = datetime.datetime.now()
         exec_times_fpath = self.pathset.stat_exec_root / now.strftime("%Y-%m-%e-%H:%M")
 
-        # Start a new process for the experiment shell so pre-run commands have
-        # an effect (if they set environment variables, etc.).
-        shell = ExpShell(self.cmdopts["exec_strict"])
-
         if self.cmdopts["exec_parallelism_paradigm"] is not None:
             self.logger.warning(
                 "Overriding engine=%s parallelism paradigm with %s",
@@ -202,6 +198,12 @@ class BatchExpRunner:
         else:
             configurer = engine.ExpConfigurer(self.cmdopts)
             parallelism_paradigm = configurer.parallelism_paradigm()
+
+        self._check_overwrite(exp_to_run)
+
+        # Start a new process for the experiment shell so pre-run commands have
+        # an effect (if they set environment variables, etc.).
+        shell = ExpShell(self.cmdopts["exec_strict"])
 
         if parallelism_paradigm == "per-batch":
             ParallelRunner(
@@ -244,6 +246,35 @@ class BatchExpRunner:
 
                 for spec in engine_generator.post_exp_cmds():
                     shell.run_from_spec(spec)
+
+    def _check_overwrite(self, exp_to_run: list[pathlib.Path]) -> None:
+        """
+        Abort if running experiments would overwrite existing outputs.
+
+        Only files count as outputs: engines can create empty directories for
+        run outputs during stage 1.
+        """
+        if self.cmdopts["exp_overwrite"] or self.cmdopts["exec_resume"]:
+            return
+
+        existing = [
+            exp.name
+            for exp in exp_to_run
+            if any(
+                p.is_file() for p in (self.pathset.output_root / exp.name).rglob("*")
+            )
+        ]
+        if existing:
+            self.logger.fatal(
+                "Outputs for %s already exist in %s! Not overwriting. Pass "
+                "--exec-resume to finish an interrupted batch, or "
+                "--exp-overwrite to run them again.",
+                existing,
+                self.pathset.output_root,
+            )
+            raise FileExistsError(
+                f"Outputs for {existing} already exist in {self.pathset.output_root}"
+            )
 
 
 class SequentialRunner:
@@ -353,14 +384,14 @@ class ParallelRunner:
 
         exp_scratch_root = self.pathset.scratch_root
         utils.dir_create_checked(exp_scratch_root, exist_ok=True)
+        cmdfile_ext = config.GNU_PARALLEL["cmdfile_ext"]
+        cmdfile_stem_path = self._calc_cmdfile(exp_to_run)
         exec_opts = {
             "batch_root": str(self.pathset.root),
             "work_dir": str(self.pathset.root),
             "batch_scratch_root": str(self.pathset.scratch_root),
-            "cmdfile_stem_path": str(
-                self.pathset.root / config.GNU_PARALLEL["cmdfile_stem"]
-            ),
-            "cmdfile_ext": config.GNU_PARALLEL["cmdfile_ext"],
+            "cmdfile_stem_path": str(cmdfile_stem_path),
+            "cmdfile_ext": cmdfile_ext,
             "exec_resume": self.cmdopts["exec_resume"],
             "n_jobs": self.cmdopts["exec_jobs_per_node"],
             "nodefile": self.cmdopts["nodefile"],
@@ -398,6 +429,42 @@ class ParallelRunner:
 
         with utils.utf8open(self.exec_times_fpath, "a") as f:
             f.write(": " + str(sec) + "\n")
+
+    def _calc_cmdfile(self, exp_to_run: list[pathlib.Path]) -> pathlib.Path:
+        """
+        Get the path to the cmdfile to run, sans extension.
+
+        If only some experiments should be run, then this is a copy of the
+        cmdfile for the batch where the lines for all other experiments are
+        blank. They can't be removed: ``--exec-resume`` relies on GNU parallel's
+        joblog, which identifies commands by line number.
+        """
+        ext = config.GNU_PARALLEL["cmdfile_ext"]
+        full = self.pathset.root / config.GNU_PARALLEL["cmdfile_stem"]
+
+        if exp_to_run == self.exp_all:
+            return full
+
+        with utils.utf8open(full.with_suffix(ext), "r") as f:
+            lines = f.readlines()
+
+        # Stage 1 writes the commands for each experiment in order, and all
+        # experiments have the same # of runs.
+        n_exp = len(self.exp_all)
+        if len(lines) % n_exp != 0:
+            raise RuntimeError(
+                f"Can't select experiments to run: {len(lines)} commands in "
+                f"{full.with_suffix(ext)} for {n_exp} experiments"
+            )
+        per_exp = len(lines) // n_exp
+
+        partial = self.pathset.root / config.GNU_PARALLEL["cmdfile_partial_stem"]
+        with utils.utf8open(partial.with_suffix(ext), "w") as f:
+            for i, line in enumerate(lines):
+                selected = self.exp_all[i // per_exp] in exp_to_run
+                f.write(line if selected else "\n")
+
+        return partial
 
 
 __all__ = ["BatchExpRunner", "ExpShell", "ParallelRunner", "SequentialRunner"]

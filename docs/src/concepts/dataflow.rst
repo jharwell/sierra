@@ -23,8 +23,8 @@ At the highest level we have the following in the context of pipeline stages
 The :term:`Raw Output Data` files from experimental runs are processed during
 stage 3 into :term:`Processed Output Data` files. In stage 4 those processed
 files are turned into :term:`products <Product>` of various sorts. All stage 4
-products are sourced from a *single* data file, to encourage and enable
-reusability of code across projects. As such, it is the job of active stage 3
+products are sourced from a *single* data file (see :ref:`arch/adr/0007`). As
+such, it is the job of active stage 3
 plugins to make sure all the data needed to generate a given product appear in
 the same file. The process of doing this is called :term:`Data Collation`.
 

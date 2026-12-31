@@ -30,7 +30,8 @@ Schemas
 =======
 
 Schemas define how SIERRA recognizes a plugin as opposed to just a python
-package.  All plugins must adhere to one of the schemas below; each plugin
+package (see :ref:`arch/adr/0019` for why it needs a marker file).  All plugins
+must adhere to one of the schemas below; each plugin
 defines the necessary functionality which must be present *within* the plugin
 for it to be valid.
 

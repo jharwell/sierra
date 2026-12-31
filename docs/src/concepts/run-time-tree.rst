@@ -5,9 +5,9 @@ Runtime Directory Tree
 
 .. IMPORTANT:: SIERRA **NEVER** deletes directories for you.
 
-   So, if a directory that SIERRA needs to create already exists during stage
-   {1,2}, it will abort processing in order to preserve data integrity; this is
-   not necessary to do for stages {3,4,5}, because those stages can be recreated
+   So, if the inputs which SIERRA would generate in stage 1 or the outputs of an
+   experiment it would run in stage 2 already exist, it will abort
+   processing in order to preserve data integrity; this is not necessary to do for stages {3,4,5}, because those stages can be recreated
    using the results of stages {1,2}.  This behavior can be overwridden with
    :ref:`--exp-overwrite<src/reference/cli:sierra---exp-overwrite>`, in which case the user
    assumes full responsibility for ensuring the integrity of the experiment.
@@ -30,7 +30,8 @@ coexist under a single sierra-root without collision:
 .. uml:: ../../figures/run-time-tree.uml
    :align: center
 
-See also :ref:`concepts/philosophy`.
+For why it is laid out this way, see :ref:`arch/adr/0006`. For why SIERRA won't
+overwrite a batch, see :ref:`arch/adr/0004`.
 
 .. list-table::
    :header-rows: 1

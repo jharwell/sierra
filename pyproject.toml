@@ -28,7 +28,6 @@ dependencies = [
     "networkx",
     "certifi",
     "haggis",
-    "implements",
     "jsonpath-ng",
     "yamlpath",
     "ruamel.yaml",

@@ -67,6 +67,8 @@ passed through the pipeline::
   2025-08-16 17:19:40 DEBUG sierra.core.pipeline.pipeline - Updating cmdopts from --proc=proc.statistics
   2025-08-16 17:19:40 DEBUG sierra.core.pipeline.pipeline - Updating cmdopts from --prod=prod.graphs
 
+For why SIERRA works this way, see :ref:`arch/adr/0018`.
+
 The practical implication: if a flag you expect is missing from ``--help``, the
 plugin that defines it is not being loaded. Check that the plugin name is spelled
 correctly and that its directory is on :envvar:`SIERRA_PLUGIN_PATH`.

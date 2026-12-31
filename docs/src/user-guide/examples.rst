@@ -154,14 +154,14 @@ Use ARGoS's image-capture capability to produce simulation videos:
    --execenv=hpc.local \
    --n-runs=3 \
    --engine-vc \
-   --exp-graphs=none \
+   --graphs=none \
    --physics-n-engines=1 \
    --batch-criteria population_size.Log8
 
 This runs 3 simulations per experiment under :program:`Xvfb` for headless
 rendering. During stage 4 the captured frames are stitched into videos using
 :program:`ffmpeg` (see :ref:`concepts/run-time-tree` for where videos
-appear). No graphs are generated because ``--exp-graphs=none`` is passed.
+appear). No graphs are generated because ``--graphs=none`` is passed.
 
 The
 :ref:`--camera-config<src/plugins/engine/argos/index:sierra---camera-config>`
@@ -188,7 +188,7 @@ Vary two parameters jointly across a grid of experiments:
    --scenario=LowBlockCount.10x10x2 \
    --execenv=hpc.local \
    --n-runs=3 \
-   --exp-graphs=none \
+   --graphs=none \
    --physics-n-engines=1 \
    --batch-criteria population_size.Log8 max_speed.1.9.C5
 
@@ -201,7 +201,7 @@ Swapping the order of the two criteria swaps which is on which axis.
 Each experiment still runs 3 independent simulations, for 60 simulations total.
 During stages 3 and 4, SIERRA generates heatmaps rather than line graphs by
 default, because the experiment space is 2D. Heatmap generation can take a very
-long time and can be disabled with ``--project-no-HM``.
+long time and can be disabled with ``--graphs-no-HM``.
 
 ``max_speed.1.9.C5`` can also be used on its own as a univariate criterion —
 remove the ``population_size`` argument to get a univariate example.
@@ -296,7 +296,7 @@ Vary two parameters jointly:
    --scenario=HouseWorld.10x10x2 \
    --execenv=hpc.local \
    --n-runs=3 \
-   --exp-graphs=none \
+   --graphs=none \
    --batch-criteria population_size.Log8 max_speed.1.9.C5
 
 This produces a 4×5=20 experiment grid (4 population sizes from ``Log8``, 5

@@ -1,8 +1,8 @@
 .. SPDX-License-Identifier:  MIT
 
 While this format treats keys mapping to subtrees and keys mapping to literal
-attributes equivalently, SIERRA does not, in order to provide uniformity across
-the different input file types it can handle. Two consequences follow, both of
+attributes equivalently, SIERRA does not, so that changes mean the same thing in
+every format. See :ref:`arch/adr/0023`. Two consequences follow, both of
 which result in a warning being logged and *nothing* being modified (SIERRA does
 not raise an error, and does not fall back to a "valid for this format" change):
 

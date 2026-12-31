@@ -16,6 +16,7 @@ import pathlib
 # Project packages
 from sierra.core import types
 from sierra.core.experiment import bindings
+from sierra.plugins.execenv.hpc import partial
 
 
 class ExpShellCmdsGenerator(bindings.IExpShellCmdsGenerator):
@@ -118,12 +119,17 @@ class BatchShellCmdsGenerator(bindings.IBatchShellCmdsGenerator):
         if exec_opts["exec_resume"]:
             resume = "--resume-failed"
 
+        # If only part of the batch should be run, the lines in the cmdfile for
+        # everything else are blank.
+        is_partial = self.cmdopts["exp_range"] is not None
+        cmd = partial.SKIP_BLANK if is_partial else ""
+
         parallel = (
             "parallel {1} "
             "--jobs {2} "
             "--results {0} "
             "--joblog {3} "
-            '--no-notice < "{4}"'
+            '--no-notice {5} < "{4}"'
         )
 
         log = pathlib.Path(exec_opts["batch_scratch_root"], "parallel.log")
@@ -133,7 +139,10 @@ class BatchShellCmdsGenerator(bindings.IBatchShellCmdsGenerator):
             exec_opts["n_jobs"],
             log,
             exec_opts["cmdfile_stem_path"] + exec_opts["cmdfile_ext"],
+            cmd,
         )
+        if is_partial:
+            parallel = partial.with_exit_status(parallel, log)
 
         return [types.ShellCmdSpec(cmd=parallel, shell=True, wait=True)]
 

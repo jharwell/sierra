@@ -47,21 +47,24 @@ def exec_exp_run(
 
 @prefect.flow
 def sierra(
-    input_root: pathlib.Path,
+    cmdfile: pathlib.Path,
     scratch_root: pathlib.Path,
 ) -> None:
     """Generate commands, execute the simulation, and package the data.
 
     Arguments:
-        input_root: Path to the input directory for the :term:`Experiment`.
+        cmdfile: Path to the file containing the commands to run, one per line.
+                 Blank lines are skipped.
 
         scratch_root: Path to the scratch directory for the :term:`Experiment`.
     """
     commands = []
-    with utils.utf8open(input_root / "commands.txt") as f:
-        commands = [line.strip() for line in f.readlines()]
-
-    scratch_stdouts = [scratch_root / f"_run{i}" for i in range(0, len(commands))]
+    scratch_stdouts = []
+    with utils.utf8open(cmdfile) as f:
+        for i, line in enumerate(f):
+            if cmd := line.strip():
+                commands.append(cmd)
+                scratch_stdouts.append(scratch_root / f"_run{i}")
 
     sim_results = exec_exp_run.map(commands, scratch_stdouts)
     sim_results.wait()

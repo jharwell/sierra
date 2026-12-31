@@ -12,8 +12,7 @@ Intra-Experiment Data Collation
 When generating products, it is often necessary to perform some sort of
 non-statistical mathematical analysis on the results. These calculations
 *cannot* be done on the intra-experiment :term:`Processed Output Data` files,
-because any calculated statistical distributions from them will be invalid; this
-can be thought of as an average of sums is not the same as a sum of averages.
+because the statistics of the result would be invalid (see :ref:`arch/adr/0011`).
 To support such use cases, SIERRA can make the necessary parts of the per-run
 :term:`Raw Output Data` files available in stage 3 for doing such calculations
 via :term:`Data Collation`. Of course, like all things in SIERRA, if you don't
@@ -35,8 +34,8 @@ run -- see :ref:`plugins/proc/collate/multi-source` below.
 This is collation *within* an experiment (intra-experiment). Collation *across*
 experiments (if enabled/configured) is done during stage 4, and is handled by a
 different plugin. That stage-4 collation consumes the single, already-joined
-files produced here, so it deliberately has no multi-source spelling of its own:
-joining data from multiple files belongs upstream, in this plugin.
+files produced here, so it has no multi-source spelling of its own. See
+:ref:`arch/adr/0007`.
 
 This plugin requires that the selected :ref:`storage plugin <plugins/storage>`
 supports ``pl.DataFrame`` objects.

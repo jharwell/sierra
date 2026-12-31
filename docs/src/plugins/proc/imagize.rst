@@ -17,7 +17,7 @@ snapshots of data over time, and after being be turned into image files in stage
 .. IMPORTANT::
 
    Generating the images for each experiment does not happen automatically as
-   part of stage 3 because it can take a LONG time and is idempotent. You should
+   part of stage 3, since it can take a LONG time (see :ref:`arch/adr/0027`). You should
    only pass ``--proc proc.imagize`` the first time you run stage 3 after
    running stage 2.
 
@@ -82,7 +82,7 @@ This plugin currently supports two different types of imagizing:
 
 - Imagizing from statistics data -> :func:`sierra.core.graphs.heatmap` at the
   level of :term:`Experiments <Experiment>` from using a :ref:`storage plugin
-  <plugins/storage>` which outputs ``pd.DataFrame`` objects. In this form, 1
+  <plugins/storage>` which outputs ``pl.DataFrame`` objects. In this form, 1
   graph is generated from e.g. each *averaged* data frame.
 
 - Imagizing from GraphML data -> :func:`sierra.core.graphs.network` at the level

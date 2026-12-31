@@ -11,7 +11,6 @@ RUN pip3 install \
     coloredlogs \
     distro \
     haggis \
-    implements \
     jsonpath-ng \
     numpy \
     pandas \

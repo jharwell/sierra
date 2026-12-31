@@ -1,0 +1,33 @@
+.. SPDX-License-Identifier:  MIT
+
+.. _arch/adr/NNNN:
+
+=============================
+NNNN: <Decision, as a phrase>
+=============================
+
+:Status: Proposed
+:Date: YYYY-MM-DD
+
+Context
+=======
+
+<The problem, and the constraints which mattered.>
+
+Decision
+========
+
+<What we do.>
+
+Rejected alternatives
+=====================
+
+**<Alternative>**
+  <Why not.>
+
+  *Revisit if:* <what would have to change, or "Nothing foreseen.">
+
+Consequences
+============
+
+<What this costs, or what it now requires of us.>

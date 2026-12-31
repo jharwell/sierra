@@ -17,7 +17,7 @@ engine is used by the selected
 executes the lines in them, up to the concurrency limit set by the execution
 environment, if any.  The structure of those cmdfiles, and therefore the shape
 of parallelism, is determined by the *parallelism paradigm* declared by the
-engine plugin.
+engine plugin. For why it is the engine which decides, see :ref:`arch/adr/0016`.
 
 Hook Structure
 ==============
@@ -75,6 +75,10 @@ Implemented by
 :class:`~sierra.core.experiment.bindings.IBatchShellCmdsGenerator`. The
 ``pre_batch_cmds()`` and ``post_batch_cmds()`` hooks bracket the entire batch;
 ``exec_batch_cmds()`` is the invocation that processes the cmdfile.
+
+If ``--exp-range`` is passed, the cmdfile given to ``exec_batch_cmds()`` is a copy
+where the lines for all other experiments are blank. Execution environments must
+skip those.
 
 Appropriate when:
 

@@ -36,11 +36,7 @@ Within this file, you must define the following functions:
       .. IMPORTANT:: This is the equivalent of the ``experiment.for_all_exp()``
                      for :term:`Engines<Engine>`; :term:`Projects<Project>`
                      don't define that hook directly (at least not that SIERRA
-                     uses). This alternative mechanism was used instead of
-                     ``*args/**kwargs`` to share ``for_all_exp()`` signatures
-                     between projects and engines, because it results in
-                     better static analysis support, and is semantically just as
-                     clear.
+                     uses). See :ref:`arch/adr/0022` for why.
 
 
 

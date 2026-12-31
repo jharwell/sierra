@@ -60,6 +60,9 @@ class IBatchShellCmdsGenerator:
 
                        - ``cmdfile_stem_path`` - Path to the cmdfile, excluding
                          extension.
+                         If ``--exp-range`` is passed, the lines for
+                         experiments which shouldn't be run are blank, and must
+                         be skipped.
 
                        - ``cmdfile_ext`` - Extension of the cmdfile.
         """

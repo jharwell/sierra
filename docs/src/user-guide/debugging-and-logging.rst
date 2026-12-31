@@ -70,7 +70,7 @@ Stage Failure Patterns
    The most common cause is inconsistent CSV shapes: not all experimental
    runs produced output files with the same number of rows and columns.
    SIERRA relies on uniform CSV shapes for statistics generation and does
-   not validate them by default. Pass :ref:`--df-verify
+   not validate them by default (see :ref:`arch/adr/0028`). Pass :ref:`--df-verify
    <src/reference/cli:sierra---df-verify>` to catch this explicitly:
 
    .. code-block:: bash

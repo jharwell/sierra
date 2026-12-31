@@ -37,6 +37,6 @@ def graph_read(
 @retry(Exception, tries=10, delay=0.100, backoff=1.1)
 def graph_write(graph: nx.Graph, path: pathlib.Path, **kwargs) -> None:
     """
-    Write a dataframe to a CSV file using pandas.
+    Write a graph to a GraphML file using networkx.
     """
     nx.write_graphml(graph, path)
