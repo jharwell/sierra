@@ -110,7 +110,7 @@ class Project:
         return sample_root / "exp" / self.name / self.template
 
     def sierra_root(self, base: str, stats: tp.Optional[str]) -> str:
-        # ARGoS uses per-stats roots (<base>-none / <base>-conf95); single-variant
+        # ARGoS uses per-stats roots (<base>-none / <base>-2sd); single-variant
         # projects use <base>-<name>.
         suffix = stats if stats is not None else self.name
         return f"{base}-{suffix}"
@@ -149,18 +149,18 @@ def build_projects(sample_root: pathlib.Path) -> tp.List[Project]:
                 "--exp-n-datapoints-factor=0.1",
             ],
             stats_center=["mean", "median"],
-            stats_spread=["bw", "conf95"],
+            stats_spread=["bw", "2sd"],
             inter_on_stats="none",
             env_append=[("ARGOS_PLUGIN_PATH", "{sample_root}/argos/build")],
         ),
         Project(
             name="yamlsim",
-            controller="default.default",
+            controller="classifier.single",
             engine="plugins.yamlsim",
             project="projects.sample_yamlsim",
-            scenario="scenario1",
+            scenario="clear",
             template="template.yaml",
-            criteria="noise_floor.1.9.C5",
+            criteria="noise_floor.0.8.C5",
             extra_flags=[
                 "--expdef=expdef.yaml",
                 f"--yamlsim-path={sample_root}/plugins/yamlsim/yamlsim.py",
@@ -171,12 +171,12 @@ def build_projects(sample_root: pathlib.Path) -> tp.List[Project]:
         ),
         Project(
             name="jsonsim",
-            controller="signal.lowpass",
+            controller="filter.lowpass",
             engine="plugins.jsonsim",
             project="projects.sample_jsonsim",
-            scenario="cleanroom",
+            scenario="moving",
             template="template.json",
-            criteria="max_speed.1.9.C5",
+            criteria="noise_level.0.8.C5",
             extra_flags=[
                 "--expdef=expdef.json",
                 f"--jsonsim-path={sample_root}/plugins/jsonsim/jsonsim.py",
@@ -471,7 +471,7 @@ def parse_args(argv: tp.Optional[tp.List[str]] = None) -> argparse.Namespace:
         "--sierra-root",
         default=os.environ.get("SIERRA_ROOT", os.path.expanduser("~/test")),
         help="base sierra root; per-group roots derived as "
-        "<root>-none/-conf95/-yamlsim/-jsonsim",
+        "<root>-none/-2sd/-yamlsim/-jsonsim",
     )
     ap.add_argument(
         "--sample-root",

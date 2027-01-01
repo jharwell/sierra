@@ -16,8 +16,11 @@ every file whose path merely contained the stem (nested copies,
 """
 
 # Core packages
+import pathlib
+import types
 
 # 3rd party packages
+import polars as pl
 import pytest
 
 # Project packages
@@ -237,3 +240,47 @@ class TestStatisticsResolution:
         }
         assert g._matches_any_graph(root / "output1D.csv", root) == "intra/inter"
         assert g._matches_any_graph(root / "output2D.csv", root) is None
+
+
+@pytest.mark.parametrize("spread", ["none", "2sd", "conf95", "bw"])
+def test_text_columns_are_kept_with_all_spreads(tmp_path, monkeypatch, spread):
+    """Graphs of classification results need them, e.g., confusion matrices."""
+    written = {}
+    monkeypatch.setattr(
+        plugin.storage, "df_write", lambda df, path, _: written.update({path.suffix: df})
+    )
+    df = pl.DataFrame({"label": ["cat", "dog"], "score": [0.5, 1.0]})
+    spec = types.SimpleNamespace(
+        dfs=[df, df],
+        exp_run_names=["run0", "run1"],
+        gather=types.SimpleNamespace(
+            exp_name="c1-exp0", primary_stem_path=pathlib.Path("out.csv")
+        ),
+    )
+    plugin._proc_single_exp(
+        {},
+        {"center": "mean", "spread": spread},
+        types.SimpleNamespace(stat_root=tmp_path),
+        spec,
+    )
+    assert written[".mean"]["label"].to_list() == ["cat", "dog"]
+
+
+def _conf95(*runs):
+    """Calculate confidence intervals for runs with a single column."""
+    concat = pl.concat([pl.DataFrame({"x": r}).with_row_index("row_idx") for r in runs])
+    return plugin.kernels.conf95(concat.group_by("row_idx"), concat)[".ci95"]["x"]
+
+
+def test_conf95_is_confidence_interval_of_mean():
+    # 1..4: stddev = 1.29099, t(0.975, df=3) = 3.18245
+    result = _conf95([1.0, 5.0], [2.0, 5.0], [3.0, 5.0], [4.0, 5.0])
+    assert result.to_list() == pytest.approx([3.18245 * 1.29099 / 2, 0.0], rel=1e-4)
+
+
+def test_conf95_only_counts_runs_with_data():
+    assert _conf95([1.0], [2.0], [None])[0] == pytest.approx(_conf95([1.0], [2.0])[0])
+
+
+def test_conf95_undefined_for_one_run():
+    assert _conf95([1.0]).is_nan().all()

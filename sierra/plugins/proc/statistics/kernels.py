@@ -8,6 +8,7 @@ import typing as tp
 
 # 3rd party packages
 import polars as pl
+import scipy.stats
 import numpy as np
 
 # Project packages
@@ -61,11 +62,11 @@ def mean(groupby, ungrouped: pl.DataFrame) -> dict[str, pl.DataFrame]:
     return {config.STATS["mean"].spreads["none"].exts["mean"]: _fillna(df_like)}
 
 
-def conf95(
+def stddev(
     groupby,
     ungrouped: pl.DataFrame,
 ) -> dict[str, pl.DataFrame]:
-    """Generate stddev statistics plotting for 95% confidence intervals.
+    """Generate mean and standard deviation statistics.
 
     Does not support non-numeric data.  Applicable to:
 
@@ -108,8 +109,59 @@ def conf95(
     return {
         config.STATS["mean"].spreads["none"].exts["mean"]: _fillna(_df_round(df_mean)),
         config.STATS["mean"]
-        .spreads["conf95"]
+        .spreads["2sd"]
         .exts["stddev"]: _fillna(_df_round(df_std)),
+    }
+
+
+def conf95(groupby, ungrouped: pl.DataFrame) -> dict[str, pl.DataFrame]:
+    """Generate 95% confidence intervals of the mean.
+
+    Unlike :func:`stddev`, which is about individual runs, this is about how
+    precisely the mean is known, so it gets smaller with more runs. The interval
+    is undefined for a single run, in which case the result is NaN and no band is
+    drawn, instead of one which suggests that the mean is known exactly.
+
+    Does not support non-numeric data.  Applicable to:
+
+        - :func:`~sierra.core.graphs.stacked_line`
+
+        - :func:`~sierra.core.graphs.summary_line`
+
+    .. versionadded:: 1.5.17
+    """
+    group_cols = groupby.by if hasattr(groupby, "by") else []
+    cols = [
+        col
+        for col in ungrouped.columns
+        if col not in group_cols and ungrouped[col].dtype.is_numeric()
+    ]
+    df_like = groupby.agg(
+        [pl.col(col).std().alias(f"{col}_std") for col in cols]
+        + [pl.col(col).count().alias(f"{col}_n") for col in cols]
+    )
+    # group_by() does not preserve order
+    df_like = df_like.sort(group_cols[0])
+
+    ci95 = {}
+    for col in cols:
+        std = df_like[f"{col}_std"].cast(pl.Float64).to_numpy()
+        n = df_like[f"{col}_n"].to_numpy().astype(float)
+
+        # Mean +/- t * std / sqrt(n). t depends on the # of runs, because with
+        # few of them the standard deviation is itself only a rough estimate: it
+        # is 3.18 for 4 runs, and approaches the well-known 1.96 for many.
+        #
+        # With a single run there is no standard deviation, and this divides by
+        # 0, so ignore the resulting numpy warnings and use NaN.
+        with np.errstate(divide="ignore", invalid="ignore"):
+            half = scipy.stats.t.ppf(0.975, df=n - 1) * std / np.sqrt(n)
+        ci95[col] = np.where(n > 1, half, np.nan)
+
+    return {
+        config.STATS["mean"]
+        .spreads["conf95"]
+        .exts["ci95"]: _df_round(pl.DataFrame(ci95))
     }
 
 
@@ -385,4 +437,4 @@ def _fillna(
     raise TypeError(f"Unknown type={type(df_like)}, value={df_like}")
 
 
-__all__ = ["bw", "conf95", "iqr", "mean", "median"]
+__all__ = ["bw", "conf95", "iqr", "mean", "median", "stddev"]

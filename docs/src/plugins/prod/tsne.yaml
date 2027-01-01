@@ -1,8 +1,8 @@
 mycategory:
-  - src_stem: 'somesubdir/foo'
+  - src: 'somesubdir/foo'
     backend: "matplotlib"
     title: 'My Title'
-    dest_stem: 'bar'
+    dest: 'bar'
 
     # The type of graph. Must be 'tsne'.
     type: 'tsne'

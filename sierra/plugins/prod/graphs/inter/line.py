@@ -75,7 +75,7 @@ def _gen_summary_linegraph(
         input_stem=str(graph["dest"]),
         output_stem=str(graph["dest"]),
         medium="storage.csv",
-        legend=[legend],
+        legend=tp.cast("list[str]", graph.get("legend", [legend])),
         stats_center=str(cmdopts.get("center", "mean")),
         stats_spread=str(cmdopts.get("spread", "none")),
         title=str(graph["title"]),

@@ -1,10 +1,10 @@
 mycategory:
-  - src_stem: 'somesubdir/foo'
+  - src: 'somesubdir/foo'
     backend: "matplotlib"
     title: 'My Title'
-    dest_stem: 'bar'
+    dest: 'bar'
 
-    # The type of graph. Must be 'histogram'.
+    # The type of graph. Must be 'scatterplot'.
     type: 'scatterplot'
 
     # Name of the source column to use for the X values. Defaults to 'xcol' if
@@ -15,10 +15,10 @@ mycategory:
     # omitted.
     ycol: myycol
 
-    # X-axis label. Defaults to 'xcol'.
+    # X-axis label. Defaults to '' if omitted.
     xlabel: My X label
 
-    # Y-axis label. Defaults to 'ycol'.
+    # Y-axis label. Defaults to '' if omitted.
     ylabel: My Y label
 
     # Whether to overlay a curve of best fit on the scatterplot. Defaults to

@@ -164,7 +164,7 @@ def file_matches(
     """Whether an output file matches a configured name.
 
     Shared resolution rule for the proc plugins (collation's ``file`` and
-    statistics' graph ``src_stem``): matching is exact against the file's path
+    statistics' graph ``src``): matching is exact against the file's path
     *relative to the run output root*, not a substring of its name or path.
     Consequences:
 

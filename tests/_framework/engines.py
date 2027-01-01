@@ -185,95 +185,104 @@ class EngineSpec:
 # --- The registry ----------------------------------------------------------
 # One entry per engine. Fill manifests as deep as you want that engine checked.
 
-#: Column schema of signal-trace.csv (jsonsim + yamlsim). col0/col1 = the
-#: deterministic reference/baseline signals; the rest carry per-run noise.
-_SIGNAL_COLS = ("clock", "reference", "measured", "drift", "baseline", "raw")
+#: Column schema of tracking.csv (jsonsim).
+_TRACKING_COLS = ("time", "truth", "measured", "estimate", "error", "rms_error")
+
+#: Raw per-run outputs of jsonsim, relative to the run output root. The number of
+#: datapoints comes from T50 in --exp-setup, and error-map.csv is always 10x12.
+_JSONSIM_RAW = (
+    ("tracking", 50, _TRACKING_COLS),
+    ("sensors/primary/readings", 50, ("time", "reading")),
+    ("sensors/backup/readings", 50, ("time", "reading")),
+    ("error-map", 120, ("x", "y", "z")),
+)
+
+#: Raw per-run outputs of yamlsim, relative to the run output root.
+_YAMLSIM_RAW = (
+    ("accuracy", 48, ("burst", "accuracy", "confidence")),
+    (
+        "bursts",
+        960,
+        (
+            "modulation",
+            "predicted",
+            "confidence",
+            "snr_db",
+            *(f"score_{i}" for i in range(8)),
+        ),
+    ),
+    ("features", 240, (*(f"feature{i}" for i in range(8)), "modulation")),
+)
 
 
-def _jsonsim_raw_outputs() -> tp.Tuple[ExpectedOutput, ...]:
-    """Stage-2 raw per-run outputs: signal-trace + field-2d in the root and the
-    two sensor dirs. Shapes are the deterministic simulator schema."""
-    base = "exp-outputs/c1-exp{i}/template_run{run}_output/output/"
-    out = []
-    for d in ("", "sensors/primary/", "sensors/backup/"):
-        out.append(
-            ExpectedOutput(
-                f"{base}{d}signal-trace.csv", min_rows=50, columns=_SIGNAL_COLS
-            )
+def _raw_outputs(raw, exp: str = "c1-exp{i}") -> tp.Tuple[ExpectedOutput, ...]:
+    """Stage-2 raw outputs of each run, BEFORE statistics/collation."""
+    return tuple(
+        ExpectedOutput(
+            f"exp-outputs/{exp}/template_run{{run}}_output/output/{name}.csv",
+            min_rows=n_rows,
+            columns=cols,
         )
-        out.append(
-            ExpectedOutput(
-                f"{base}{d}field-2d.csv", min_rows=48, columns=("x", "y", "z")
-            )
+        for name, n_rows, cols in raw
+    )
+
+
+def _stat_outputs(
+    raw, exp: str = "c1-exp{i}", value_check: bool = False
+) -> tp.Tuple[ExpectedOutput, ...]:
+    """Stage-3 statistics across runs, which preserve the raw schema."""
+    return tuple(
+        ExpectedOutput(
+            f"statistics/{exp}/{name}.{{stat}}",
+            min_rows=n_rows,
+            columns=cols,
+            value_check=value_check,
         )
-    return tuple(out)
+        for name, n_rows, cols in raw
+    )
 
 
 def _jsonsim_bivar_stages() -> tp.Mapping[int, "StageManifest"]:
     """Bivariate expected outputs (2D experiment cross-product). Paths use
     ``{i}`` and ``{j}`` for the two criteria axes; the c1-exp{i}+c2-exp{j} grid
     is walked by verify_bivar_stage.
-
-    Under bivariate criteria only the ``*_bivar`` graph categories render (per
-    graphs.yaml): the inter-exp heatmap surfaces. Intra-exp graphs keep their
-    univariate types with the grid path template. Derived directly from the
-    jsonsim graphs.yaml / collate.yaml.
     """
+    exp = "c1-exp{i}+c2-exp{j}"
     return {
         1: StageManifest(
             per_exp=(
-                ExpectedOutput("exp-inputs/c1-exp{i}+c2-exp{j}/exp_def.pkl"),
-                ExpectedOutput("exp-inputs/c1-exp{i}+c2-exp{j}/seeds.pkl"),
-                ExpectedOutput("exp-inputs/c1-exp{i}+c2-exp{j}/template_run{run}.json"),
+                ExpectedOutput(f"exp-inputs/{exp}/exp_def.pkl"),
+                ExpectedOutput(f"exp-inputs/{exp}/seeds.pkl"),
+                ExpectedOutput(f"exp-inputs/{exp}/template_run{{run}}.json"),
             ),
         ),
-        2: StageManifest(
-            per_exp=(
-                ExpectedOutput(
-                    "exp-outputs/c1-exp{i}+c2-exp{j}/template_run{run}_output/"
-                    "output/signal-trace.csv",
-                    min_rows=50,
-                    columns=_SIGNAL_COLS,
-                ),
-            ),
-        ),
-        3: StageManifest(
-            per_exp=(
-                ExpectedOutput(
-                    "statistics/c1-exp{i}+c2-exp{j}/signal-trace.{stat}",
-                    min_rows=50,
-                    columns=_SIGNAL_COLS,
-                ),
-            ),
-        ),
+        2: StageManifest(per_exp=_raw_outputs(_JSONSIM_RAW, exp)),
+        3: StageManifest(per_exp=_stat_outputs(_JSONSIM_RAW, exp)),
         4: StageManifest(
-            per_exp=(
-                # Intra-exp graphs render per grid cell, univariate types.
-                ExpectedOutput("graphs/c1-exp{i}+c2-exp{j}/SLN-signal-intra.png"),
-            ),
-            inter_exp=(
-                # Bivariate surfaces: the HM_bivar category over the 2D grid.
-                ExpectedOutput("graphs/inter-exp/HM-signal-surface.png"),
-                ExpectedOutput("graphs/inter-exp/HM-sensor-primary-surface.png"),
-                ExpectedOutput("graphs/inter-exp/HM-sensor-backup-surface.png"),
-            ),
+            # Intra-exp graphs are the same as with univariate criteria.
+            per_exp=(ExpectedOutput(f"graphs/{exp}/SLN-tracking.png"),),
+            inter_exp=(ExpectedOutput("graphs/inter-exp/HM-error-surface.png"),),
         ),
     }
 
 
+_EXP_COLS = ("c1-exp0", "c1-exp1", "c1-exp2", "c1-exp3", "c1-exp4")
+
 JSONSIM = EngineSpec(
     name="jsonsim",
     project="projects.sample_jsonsim",
-    controller="signal.kalman",
-    scenario="cleanroom",
+    controller="filter.lowpass",
+    scenario="steady",
     template_stem="template",
-    batch_criteria="max_speed.1.9.C5",
+    batch_criteria="noise_level.0.8.C5",
     base_cmd_env="JSONSIM_BASE_CMD",
     engine_module="plugins.jsonsim",
     base_flags=(
         "--exp-setup=exp_setup.T50",
         "-xstrict",
-        "--expdef-template={sample_root}/exp/jsonsim/template.json",
+        # Uses the same random seeds every time, so that outputs can be compared
+        # against goldens.
+        "--expdef-template={sample_root}/exp/jsonsim/fixed-seed/template.json",
         "-xno-devnull",
         "--expdef=expdef.json",
         "--jsonsim-path={sample_root}/plugins/jsonsim/jsonsim.py",
@@ -289,185 +298,83 @@ JSONSIM = EngineSpec(
                 ExpectedOutput("exp-inputs/c1-exp{i}/seeds.pkl"),
                 ExpectedOutput(
                     "exp-inputs/c1-exp{i}/template_run{run}.json",
-                    forbidden_content=("-1", "foobar"),
+                    # Placeholders in the template which must be replaced
+                    forbidden_content=(": -1", "set by SIERRA"),
                 ),
             ),
         ),
-        # Stage 2 = raw per-run simulation outputs, BEFORE statistics/collation.
-        # A distinct stage so execenv/parallelism smoke can assert "the sim ran
-        # and wrote raw output" without pulling in stage-3 statistics. Shape data
-        # is the deterministic simulator schema: signal-trace is 50 rows
-        # (n_datapoints=T50) x (clock, reference, measured, drift, baseline, raw);
-        # field-2d is 48 rows (8x6) x (x, y, z). Checked at tier 2+.
-        2: StageManifest(
-            per_exp=_jsonsim_raw_outputs(),
-        ),
+        2: StageManifest(per_exp=_raw_outputs(_JSONSIM_RAW)),
         3: StageManifest(
-            # value_check entries are golden-compared at tier 3: intra-exp stat
-            # files and inter-exp collated CSVs, compared against goldens under
-            # ``regression/goldens/jsonsim-{center}-{spread}/``. The presence and
-            # shape tiers already cover these same paths, so the golden set
-            # cannot drift from the presence set.
-            per_exp=(
-                # {stat} files are per-datapoint statistics across the N runs, so
-                # they preserve the raw simulator schema. signal-trace -> 50 rows
-                # x its 6 columns; field-2d -> 48 rows x (x, y, z). Shape checked
-                # at tier 2+; value at tier 3.
+            per_exp=_stat_outputs(_JSONSIM_RAW, value_check=True),
+            inter_exp=tuple(
+                # Collation within each experiment (collate.yaml)
                 ExpectedOutput(
-                    "statistics/c1-exp{i}/signal-trace.{stat}",
+                    f"statistics/inter-exp/c1-exp{{i}}/{name}.csv",
                     min_rows=50,
-                    columns=_SIGNAL_COLS,
                     value_check=True,
-                ),
-                ExpectedOutput(
-                    "statistics/c1-exp{i}/field-2d.{stat}",
-                    min_rows=48,
-                    columns=("x", "y", "z"),
-                    value_check=True,
-                ),
-                ExpectedOutput(
-                    "statistics/c1-exp{i}/sensors/primary/signal-trace.{stat}",
-                    min_rows=50,
-                    columns=_SIGNAL_COLS,
-                    value_check=True,
-                ),
-                ExpectedOutput(
-                    "statistics/c1-exp{i}/sensors/backup/signal-trace.{stat}",
-                    min_rows=50,
-                    columns=_SIGNAL_COLS,
-                    value_check=True,
-                ),
-                ExpectedOutput(
-                    "statistics/c1-exp{i}/sensors/backup/field-2d.{stat}",
-                    min_rows=48,
-                    columns=("x", "y", "z"),
-                    value_check=True,
-                ),
-                # Analysis datasets feeding the scatter/histogram graphs.
-                ExpectedOutput(
-                    "statistics/c1-exp{i}/anscombe.{stat}",
-                    min_rows=11,
-                    value_check=True,
-                ),
-                ExpectedOutput("statistics/c1-exp{i}/dose-response.{stat}"),
-                ExpectedOutput("statistics/c1-exp{i}/lognormal.{stat}"),
-                ExpectedOutput("statistics/c1-exp{i}/bimodal.{stat}"),
-                ExpectedOutput("statistics/c1-exp{i}/beta-family.{stat}"),
+                )
+                for name in (
+                    "tracking-rms_error",
+                    "tracking-estimate",
+                    "sensors/primary/readings-reading",
+                    "sensors/primary/sensors-primary",
+                    "sensors/primary/sensors-backup",
+                )
             ),
-            inter_exp=(
-                # Per-experiment run-collation (collate.yaml): one column per run
-                # (n_runs), preserving the source row count. signal-trace rows =
-                # 50; column count is n_runs (index-column-immune subset check
-                # not used here since names are scenario-dependent).
-                ExpectedOutput(
-                    "statistics/inter-exp/c1-exp{i}/signal-trace-measured.csv",
-                    min_rows=50,
-                    value_check=True,
-                ),
-                ExpectedOutput(
-                    "statistics/inter-exp/c1-exp{i}/signal-trace-drift.csv",
-                    min_rows=50,
-                    value_check=True,
-                ),
-                ExpectedOutput(
-                    "statistics/inter-exp/c1-exp{i}/sensors/primary/"
-                    "signal-trace-measured.csv",
-                    min_rows=50,
-                    value_check=True,
-                ),
-                ExpectedOutput(
-                    "statistics/inter-exp/c1-exp{i}/sensor-combined-measured.csv",
-                    value_check=True,
-                ),
-                ExpectedOutput(
-                    "statistics/inter-exp/c1-exp{i}/"
-                    "sensor-combined-measured_backup.csv",
-                    value_check=True,
-                ),
-            ),
-            # Substring-bleed regressions: collation must resolve to exactly the
-            # named columns, never fan out to un-collated columns or sibling dirs.
+            # Collation must resolve to exactly the named columns, never fan out
+            # to other columns or same-named files in sibling dirs.
             absent=(
-                "statistics/inter-exp/c1-exp{i}/signal-trace-reference.csv",
-                "statistics/inter-exp/c1-exp{i}/signal-trace-baseline.csv",
-                "statistics/inter-exp/c1-exp{i}/sensors/backup/"
-                "signal-trace-measured.csv",
+                "statistics/inter-exp/c1-exp{i}/tracking-truth.csv",
+                "statistics/inter-exp/c1-exp{i}/tracking-error.csv",
+                "statistics/inter-exp/c1-exp{i}/sensors/backup/readings-reading.csv",
             ),
         ),
         4: StageManifest(
             per_exp=(
-                # Intra-exp graphs, type-prefixed (SLN/HM/SP/HG) per graphs.yaml.
-                ExpectedOutput("graphs/c1-exp{i}/SLN-signal-intra.png"),
-                ExpectedOutput("graphs/c1-exp{i}/SLN-sensor-primary-intra.png"),
-                ExpectedOutput("graphs/c1-exp{i}/SLN-sensor-backup-intra.png"),
-                ExpectedOutput("graphs/c1-exp{i}/SLN-sensor-combined.png"),
-                ExpectedOutput("graphs/c1-exp{i}/HM-field-heatmap.png"),
-                ExpectedOutput("graphs/c1-exp{i}/HM-field-heatmap-backup.png"),
-                ExpectedOutput("graphs/c1-exp{i}/SP-signal-correlation.png"),
-                ExpectedOutput("graphs/c1-exp{i}/SP-dose-response-fit.png"),
-                ExpectedOutput("graphs/c1-exp{i}/SP-anscombe-1.png"),
-                ExpectedOutput("graphs/c1-exp{i}/SP-anscombe-2.png"),
-                ExpectedOutput("graphs/c1-exp{i}/SP-anscombe-3.png"),
-                ExpectedOutput("graphs/c1-exp{i}/SP-anscombe-4.png"),
-                ExpectedOutput("graphs/c1-exp{i}/HG-lognormal-dist.png"),
-                ExpectedOutput("graphs/c1-exp{i}/HG-bimodal-dist.png"),
-                ExpectedOutput("graphs/c1-exp{i}/HG-beta-shapes.png"),
+                ExpectedOutput("graphs/c1-exp{i}/SLN-tracking.png"),
+                ExpectedOutput("graphs/c1-exp{i}/SLN-sensors.png"),
+                ExpectedOutput("graphs/c1-exp{i}/HM-error-map.png"),
+                ExpectedOutput("graphs/c1-exp{i}/SP-sensor-vs-signal.png"),
+                ExpectedOutput("graphs/c1-exp{i}/HG-error.png"),
             ),
             inter_exp=(
-                # Inter-exp collated summaries: one data column per experiment,
-                # named c1-exp{n}. columns_contain is index-column-immune.
                 ExpectedOutput(
-                    "statistics/inter-exp/signal-summary.{stat}",
-                    columns=("c1-exp0", "c1-exp1", "c1-exp2", "c1-exp3", "c1-exp4"),
+                    "statistics/inter-exp/error-over-time.{stat}", columns=_EXP_COLS
+                ),
+                ExpectedOutput("statistics/inter-exp/error.{stat}", columns=_EXP_COLS),
+                ExpectedOutput(
+                    "statistics/inter-exp/final-error.{stat}",
+                    columns=("Experiment ID", "filter.lowpass+steady"),
                 ),
                 ExpectedOutput(
-                    "statistics/inter-exp/sensor-primary-summary.{stat}",
-                    columns=("c1-exp0", "c1-exp1", "c1-exp2", "c1-exp3", "c1-exp4"),
-                ),
-                ExpectedOutput(
-                    "statistics/inter-exp/sensor-backup-summary.{stat}",
-                    columns=("Experiment ID", "signal.kalman+cleanroom"),
-                ),
-                ExpectedOutput(
-                    "statistics/inter-exp/signal-scatter-summary.{stat}",
+                    "statistics/inter-exp/sensor-vs-signal.{stat}",
                     columns=("exp", "x", "y"),
                 ),
-                # Inter-exp graphs (_default categories).
-                ExpectedOutput("graphs/inter-exp/SLN-signal-summary.png"),
-                ExpectedOutput("graphs/inter-exp/SLN-sensor-primary-summary.png"),
-                ExpectedOutput("graphs/inter-exp/SM-sensor-backup-summary.png"),
-                ExpectedOutput("graphs/inter-exp/SP-signal-scatter-summary.png"),
+                ExpectedOutput("graphs/inter-exp/SLN-error-over-time.png"),
+                ExpectedOutput("graphs/inter-exp/SM-final-error.png"),
+                ExpectedOutput("graphs/inter-exp/SP-sensor-vs-signal.png"),
+                ExpectedOutput("graphs/inter-exp/HG-error.png"),
             ),
         ),
     },
     bivar=BivarSpec(
-        # Two univariate criteria (max_speed x fuel) form the 2D grid. jsonsim
-        # ships four signal controllers (signal.{kalman,lowpass,bandpass,
-        # bandstop}), so it CAN be exercised bivariately at every stage: stage4
-        # runs the grid under an alt controller (signal.lowpass, != the default
-        # signal.kalman), and stage5 drives a cardinality-2 inter-controller
-        # comparison over a comparable pair (bandpass/bandstop, the same pair
-        # the compare/graphs bivar smoke uses).
         stage1_orderings=(
-            (("max_speed.1.9.C3", "fuel.1.9.C5"), 3, 5),
-            (("fuel.1.9.C5", "max_speed.1.9.C3"), 5, 3),
+            (("noise_level.0.8.C3", "outlier_rate.0.10.C5"), 3, 5),
+            (("outlier_rate.0.10.C5", "noise_level.0.8.C3"), 5, 3),
         ),
-        stage23=(("max_speed.1.9.C2", "fuel.1.9.C3"), 2, 3),
-        # (bc_pair, card0, card1, controller): same 2x3 grid as stage23, run
-        # under an alternate (non-default) controller so stage-4 graph/CSV
-        # generation is exercised off the default. The controller MUST be one
-        # that emits the HM_bivar surface graphs the stage-4 manifest checks
-        # (graphs/inter-exp/HM-*-surface.png) -- only signal.bandstop generates
-        # those, so an arbitrary alt like signal.lowpass would run fine but fail
-        # verification with the surfaces missing.
-        stage4=(("max_speed.1.9.C2", "fuel.1.9.C3"), 2, 3, "signal.bandstop"),
-        # (bc, controllers, cc_leaf_template): bc is a space-joined pair the
-        # session splits back apart (cardinality-2 dispatch), identical to the
-        # stage23 grid so it can't drift from compare/graphs' _BIVAR_BC. The
-        # leaf template is formatted with c0/c1 at consume time.
+        stage23=(("noise_level.0.8.C2", "outlier_rate.0.10.C3"), 2, 3),
+        # Same grid as stage23, but with a non-default controller.
+        stage4=(
+            ("noise_level.0.8.C2", "outlier_rate.0.10.C3"),
+            2,
+            3,
+            "filter.average",
+        ),
+        # bc is a space-joined pair the session splits back apart, identical to
+        # the stage23 grid so it can't drift from compare/graphs' _BIVAR_BC.
         stage5=(
-            "max_speed.1.9.C2 fuel.1.9.C3",
-            ("signal.bandpass", "signal.bandstop"),
+            "noise_level.0.8.C2 outlier_rate.0.10.C3",
+            ("filter.average", "filter.lowpass"),
             "{c0}+{c1}-cc-graphs",
         ),
         stages=_jsonsim_bivar_stages(),
@@ -477,10 +384,10 @@ JSONSIM = EngineSpec(
 YAMLSIM = EngineSpec(
     name="yamlsim",
     project="projects.sample_yamlsim",
-    controller="default.default",
-    scenario="scenario1",
+    controller="classifier.single",
+    scenario="clear",
     template_stem="template",
-    batch_criteria="noise_floor.1.9.C5",
+    batch_criteria="noise_floor.0.8.C5",
     base_cmd_env="YAMLSIM_BASE_CMD",
     engine_module="plugins.yamlsim",
     base_flags=(
@@ -498,103 +405,43 @@ YAMLSIM = EngineSpec(
         1: StageManifest(
             per_exp=(
                 ExpectedOutput("exp-inputs/c1-exp{i}/exp_def.pkl"),
-                ExpectedOutput("exp-inputs/c1-exp{i}/template_run{run}.yaml"),
-            ),
-        ),
-        # Stage 2 = raw per-run outputs. The simulator writes signal-trace.csv at
-        # the run output root plus a nested sensors/primary copy (the latter is
-        # what collation's multi-source join lifts). classification.csv and the
-        # networks/ graphml dir are also produced here but are exercised through
-        # their stage-4 graphs (CM/NW), not shape-checked as raw.
-        2: StageManifest(
-            per_exp=(
                 ExpectedOutput(
-                    "exp-outputs/c1-exp{i}/template_run{run}_output/output/"
-                    "signal-trace.csv",
-                    min_rows=50,
-                    columns=_SIGNAL_COLS,
-                ),
-                ExpectedOutput(
-                    "exp-outputs/c1-exp{i}/template_run{run}_output/output/"
-                    "sensors/primary/signal-trace.csv",
-                    min_rows=50,
-                    columns=_SIGNAL_COLS,
-                ),
-                ExpectedOutput(
-                    "exp-outputs/c1-exp{i}/template_run{run}_output/output/"
-                    "alg-behavior.csv",
-                    min_rows=200,
-                    columns=[
-                        "throughput",
-                        "latency",
-                        "energy",
-                        "path_eff",
-                        "collisions",
-                        "coverage",
-                        "convergence",
-                        "load_balance",
-                    ],
+                    "exp-inputs/c1-exp{i}/template_run{run}.yaml",
+                    forbidden_content=(": -1", "set by SIERRA"),
                 ),
             ),
         ),
+        # networks/ is also produced here, but is checked in the imagize session.
+        2: StageManifest(per_exp=_raw_outputs(_YAMLSIM_RAW)),
         3: StageManifest(
-            per_exp=(
-                # signal-trace.{stat} preserves the raw schema: 50 rows x the 6
-                # signal columns. classification (confusion) rows are random per
-                # run, so it stays presence-only (no deterministic row count).
-                ExpectedOutput(
-                    "statistics/c1-exp{i}/signal-trace.{stat}",
-                    min_rows=50,
-                    columns=_SIGNAL_COLS,
-                ),
-                ExpectedOutput(
-                    "statistics/c1-exp{i}/sensors/primary/signal-trace.{stat}",
-                    min_rows=50,
-                    columns=_SIGNAL_COLS,
-                ),
-                ExpectedOutput("statistics/c1-exp{i}/classification.{stat}"),
-                ExpectedOutput(
-                    "statistics/c1-exp{i}/alg-behavior.{stat}", min_rows=200
-                ),
-            ),
+            per_exp=_stat_outputs(_YAMLSIM_RAW),
             inter_exp=(
-                # Per-experiment run-collation (collate.yaml).
                 ExpectedOutput(
-                    "statistics/inter-exp/c1-exp{i}/signal-trace-measured.csv",
-                    min_rows=50,
-                ),
-                ExpectedOutput(
-                    "statistics/inter-exp/c1-exp{i}/signal-trace-drift.csv",
-                    min_rows=50,
-                ),
-                ExpectedOutput(
-                    "statistics/inter-exp/c1-exp{i}/sensors/primary/"
-                    "signal-trace-measured.csv",
-                    min_rows=50,
+                    "statistics/inter-exp/c1-exp{i}/accuracy-accuracy.csv",
+                    min_rows=48,
                 ),
             ),
-            absent=(
-                # Collation resolves to exactly the named columns.
-                "statistics/inter-exp/c1-exp{i}/signal-trace-reference.csv",
-                "statistics/inter-exp/c1-exp{i}/signal-trace-baseline.csv",
-            ),
+            absent=("statistics/inter-exp/c1-exp{i}/accuracy-confidence.csv",),
         ),
         4: StageManifest(
             per_exp=(
-                ExpectedOutput("graphs/c1-exp{i}/SLN-signal-intra.png"),
-                ExpectedOutput("graphs/c1-exp{i}/CM-classification.png"),
-                ExpectedOutput("graphs/c1-exp{i}/HG-signal-hist-overlay.png"),
-                ExpectedOutput("graphs/c1-exp{i}/HG-signal-hist-steps.png"),
-                ExpectedOutput("graphs/c1-exp{i}/HG-signal-hist-facet.png"),
-                ExpectedOutput("graphs/c1-exp{i}/tSNE-alg-behavior.png"),
+                ExpectedOutput("graphs/c1-exp{i}/SLN-accuracy.png"),
+                ExpectedOutput("graphs/c1-exp{i}/CM-confusion.png"),
+                ExpectedOutput("graphs/c1-exp{i}/RC-risk-coverage.png"),
+                ExpectedOutput("graphs/c1-exp{i}/ROC-roc.png"),
+                ExpectedOutput("graphs/c1-exp{i}/HG-confidence-overlay.png"),
+                ExpectedOutput("graphs/c1-exp{i}/HG-confidence-steps.png"),
+                ExpectedOutput("graphs/c1-exp{i}/HG-confidence-facet.png"),
+                ExpectedOutput("graphs/c1-exp{i}/tSNE-features.png"),
             ),
             inter_exp=(
                 ExpectedOutput(
-                    "statistics/inter-exp/signal-summary.{stat}",
-                    columns=("c1-exp0", "c1-exp1", "c1-exp2", "c1-exp3", "c1-exp4"),
+                    "statistics/inter-exp/accuracy-over-time.{stat}",
+                    columns=_EXP_COLS,
                 ),
-                ExpectedOutput("graphs/inter-exp/SLN-signal-summary.png"),
-                ExpectedOutput("graphs/inter-exp/HG-signal-hist-overlay.png"),
+                ExpectedOutput("graphs/inter-exp/SLN-accuracy-over-time.png"),
+                ExpectedOutput("graphs/inter-exp/SM-final-accuracy.png"),
+                ExpectedOutput("graphs/inter-exp/HG-confidence-overlay.png"),
             ),
         ),
     },

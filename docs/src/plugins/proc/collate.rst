@@ -187,7 +187,8 @@ run on a shared row axis**: they must have the same number of rows, and row
 :math:`i` must mean the same run-relative position in each. The per-column output
 names (after any ``as`` renaming) become the collated outputs, exactly as in the
 single-source case -- so the example above produces ``combined-col1`` and
-``combined-col1_energy``.
+``combined-col1_energy``. They are written to the same subdirectory as the *first*
+source.
 
 .. list-table::
    :header-rows: 1

@@ -30,7 +30,7 @@ from sierra.core import config
 _JSONSIM = engines.BY_NAME["jsonsim"]
 
 #: Univariate criteria for the stage 1-4 data-generation runs (cardinality 5).
-_UNIVAR_BC = _JSONSIM.batch_criteria  # "max_speed.1.9.C5"
+_UNIVAR_BC = _JSONSIM.batch_criteria  # "noise_level.0.8.C5"
 #: Bivariate criteria pair for the bivar comparison.
 _BIVAR_BC = list(_JSONSIM.bivar.stage23[0])
 
@@ -153,11 +153,11 @@ def compare_cc_univar(session):
     cc_graph_root = session.env["SIERRA_ROOT"] / f"{_JSONSIM.project}/{pair}-cc-graphs"
 
     # Stat-independent generation, once.
-    _run_stage12(session, comparisons.JS_CLEANROOM, controllers)
+    _run_stage12(session, comparisons.JS_STEADY, controllers)
 
     for center, spread in _UNIVAR_STATS:
         # Process this stat combo over the already-generated data.
-        _run_stage34(session, comparisons.JS_CLEANROOM, controllers, center, spread)
+        _run_stage34(session, comparisons.JS_STEADY, controllers, center, spread)
 
         # Clean the comparison outputs so verify counts THIS combo's files only.
         for d in (cc_csv_root, cc_graph_root):
@@ -189,19 +189,19 @@ def compare_sc_univar(session):
     Same shape as compare_cc_univar: generate both scenarios once (stages 1-2),
     then render + verify each center/spread combo via stages 3-4 + stage 5.
     """
-    controllers = [comparisons.JS_KALMAN]
+    controllers = [comparisons.JS_LOWPASS]
     scenarios = comparisons.JS_SC_UNIVAR.things
     pair = "+".join(scenarios)
     sc_csv_root = session.env["SIERRA_ROOT"] / f"{_JSONSIM.project}/{pair}-sc-csvs"
     sc_graph_root = session.env["SIERRA_ROOT"] / f"{_JSONSIM.project}/{pair}-sc-graphs"
 
     # Stat-independent generation, once, for both scenarios.
-    _run_stage12(session, comparisons.JS_CLEANROOM, controllers)
-    _run_stage12(session, comparisons.JS_FIELDTEST, controllers)
+    _run_stage12(session, comparisons.JS_STEADY, controllers)
+    _run_stage12(session, comparisons.JS_MOVING, controllers)
 
     for center, spread in _UNIVAR_STATS:
-        _run_stage34(session, comparisons.JS_CLEANROOM, controllers, center, spread)
-        _run_stage34(session, comparisons.JS_FIELDTEST, controllers, center, spread)
+        _run_stage34(session, comparisons.JS_STEADY, controllers, center, spread)
+        _run_stage34(session, comparisons.JS_MOVING, controllers, center, spread)
 
         for d in (sc_csv_root, sc_graph_root):
             if d.exists():
@@ -212,7 +212,7 @@ def compare_sc_univar(session):
             .set("--batch-criteria", _UNIVAR_BC)
             .set("--compare", "compare.graphs")
             .set("--across", "scenarios")
-            .set("--controller", comparisons.JS_KALMAN)
+            .set("--controller", comparisons.JS_LOWPASS)
             .set("--center", center)
             .set("--spread", spread)
             .set("--things", ",".join(scenarios))
@@ -230,7 +230,7 @@ def compare_sc_univar(session):
 def compare_cc_bivar(session):
     """Inter-controller bivariate comparison across both primary axes."""
 
-    controllers = comparisons.JS_CC_BIVAR.things
+    controllers = comparisons.JS_CC_BIVAR[0].things
     for controller in controllers:
         cmd = (
             SierraCommand.from_base(session.env[_JSONSIM.base_cmd_env].split())
@@ -244,7 +244,7 @@ def compare_cc_bivar(session):
         _stage5_base(session, cardinality=2)
         .set_multi("--batch-criteria", _BIVAR_BC)
         .set("--across", "controllers")
-        .set("--spread", "conf95")
+        .set("--spread", "2sd")
         .set("--plot-log-yscale")
         .set("--plot-large-text")
         .set("--plot-transpose-graphs")
@@ -265,7 +265,9 @@ def compare_cc_bivar(session):
             silent=True,
         )
         verify.verify_comparison(
-            comparisons.JS_CC_BIVAR, session.env["SIERRA_ROOT"], n_csvs=1
+            comparisons.JS_CC_BIVAR[axis],
+            session.env["SIERRA_ROOT"],
+            n_csvs=comparisons.JS_CC_BIVAR[axis].n_graphs,
         )
 
 
@@ -296,7 +298,7 @@ def compare_models(session):
     # exactly one scenario.
     _run_stage1234(
         session,
-        comparisons.JS_CLEANROOM,
+        comparisons.JS_STEADY,
         controllers,
         center=center,
         spread=spread,
@@ -322,7 +324,7 @@ def compare_models(session):
     # the two scenarios.
     _run_stage1234(
         session,
-        comparisons.JS_FIELDTEST,
+        comparisons.JS_MOVING,
         controllers,
         center=center,
         spread=spread,
@@ -334,7 +336,7 @@ def compare_models(session):
         .set("--batch-criteria", _UNIVAR_BC)
         .set("--compare", "compare.graphs")
         .set("--across", "scenarios")
-        .set("--controller", comparisons.JS_KALMAN)
+        .set("--controller", comparisons.JS_LOWPASS)
         .set("--spread", "none")
         .set("--things", ",".join(scenarios))
     )

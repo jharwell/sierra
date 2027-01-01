@@ -153,7 +153,7 @@ class PopulationSize(
         return self.element_adds
 
     def n_agents(self, exp_num: int) -> int:
-        return int(len(self.element_adds[exp_num]) / len(self.element_adds[0]))
+        return self.sizes[exp_num]
 
 
 def factory(

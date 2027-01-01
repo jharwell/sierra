@@ -197,7 +197,7 @@ class TestDefaults:
         out = gconfig.validate({"inter-controller": [_cmp()]})
         resolved = compareschema.resolve(
             out["inter-controller"][0],
-            {"graphs_backend": "bokeh", "things": ["a", "b"]},
+            {"graphs_backend": "bokeh", "things": "a,b"},
         )
 
         assert resolved["backend"] == "bokeh"
@@ -206,7 +206,7 @@ class TestDefaults:
         out = gconfig.validate({"inter-controller": [_cmp(backend="matplotlib")]})
         resolved = compareschema.resolve(
             out["inter-controller"][0],
-            {"graphs_backend": "bokeh", "things": ["a", "b"]},
+            {"graphs_backend": "bokeh", "things": "a,b"},
         )
 
         assert resolved["backend"] == "matplotlib"
@@ -214,7 +214,7 @@ class TestDefaults:
     def test_resolve_does_not_mutate_input(self):
         out = gconfig.validate({"inter-controller": [_cmp()]})
         graph = out["inter-controller"][0]
-        compareschema.resolve(graph, {"graphs_backend": "bokeh", "things": ["a", "b"]})
+        compareschema.resolve(graph, {"graphs_backend": "bokeh", "things": "a,b"})
 
         assert "backend" not in graph
 

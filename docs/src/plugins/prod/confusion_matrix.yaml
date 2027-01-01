@@ -1,6 +1,6 @@
 mygraph:
-  - src_stem: 'somesubdir/foo'
-    dest_stem: 'bar'
+  - src: 'somesubdir/foo'
+    dest: 'bar'
     title: 'My Title'
     backend: "matplotlib"
 
@@ -9,11 +9,11 @@ mygraph:
 
     # The column containing ground truth labels. Optional. Defaults to 'truth'
     # if omitted.
-    truth_col: 'My truth'
+    truthcol: 'My truth'
 
     # The column containing predicted labels. Optional. Defaults to 'predicted'
     # if omitted.
-    predicted_col: 'My Predictions'
+    predcol: 'My Predictions'
 
     # Should the X labels be rotated? Helpful if you have long category
     # names. Defaults to False if omitted.

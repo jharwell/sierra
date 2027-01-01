@@ -127,7 +127,7 @@ GRAPHS: types.GraphsConfig = {
     "points_size": {"bokeh": {"size": 8}, "matplotlib": {"s": 60}},
     "curve_dashed": {"bokeh": {"line_dash": [6, 3]}, "matplotlib": {"linestyle": "--"}},
     "curve_dotted": {
-        "bokeh": {"line_dottted": [6, 3]},
+        "bokeh": {"line_dash": "dotted"},
         "matplotlib": {"linestyle": "dotted"},
     },
     "curve_width": {
@@ -147,8 +147,11 @@ STATS: dict[str, types.StatCentralTendencySpec] = {
         {
             # The default for averaging
             "none": types.StatSpreadSpec({"mean": ".mean"}),
-            # For calculating 95% confidence intervals
-            "conf95": types.StatSpreadSpec({"stddev": ".stddev"}),
+            # For plotting two standard deviations around the mean
+            "2sd": types.StatSpreadSpec({"stddev": ".stddev"}),
+            # For plotting 95% confidence intervals of the mean. The data is the
+            # distance from the mean to either end of the interval.
+            "conf95": types.StatSpreadSpec({"ci95": ".ci95"}),
             # For calculating box and whisker plots
             "bw": types.StatSpreadSpec(
                 {

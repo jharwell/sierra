@@ -1,10 +1,10 @@
 mycategory:
-  - src_stem: 'somesubdir/foo'
+  - src: 'somesubdir/foo'
     backend: "matplotlib"
     title: 'My Title'
-    dest_stem: 'bar'
+    dest: 'bar'
 
-    # The type of graph. Must be 'truth'.
+    # The type of graph. Must be 'roc'.
     type: 'roc'
 
     # Name of the column containing true labels for each datapoint. Defaults to
@@ -13,12 +13,14 @@ mycategory:
 
     # Mapping of predicted label -> column name for that label's confidence, for
     # all labels in 'truthcol'.
-    scorecols: myycol
+    scorecols:
+      cat: 'cat_score'
+      dog: 'dog_score'
 
     # Show the micro curve: pooling every (score, is-this-class) decision into
     # one ROC.
-    show micro: false
+    show_micro: false
 
     # Show the diagonal curve (random guessing) as the minimum curve any useful
     # model should clear.
-    show_baseline: false
+    show_diagonal: false

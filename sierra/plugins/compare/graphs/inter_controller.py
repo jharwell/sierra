@@ -43,13 +43,18 @@ class BaseInterControllerComparator(comparator.BaseComparator):
         selected = []
         for controller in self.things:
             for scenario in (self.project_root / self.things[0]).iterdir():
+                # A controller can have been run in several scenarios; if the
+                # user named one, only compare within that one.
+                if self.cmdopts.get("scenario") not in (None, scenario.name):
+                    continue
+
                 for candidate in scenario.iterdir():
                     root = batchroot.ExpRoot(
                         sierra_root=self.cmdopts["sierra_root"],
                         project=self.cmdopts["project"],
                         controller=controller,
                         leaf=batchroot.ExpRootLeaf.from_name(candidate.name),
-                        scenario=str(scenario),
+                        scenario=scenario.name,
                     )
                     if root.to_path().exists():
                         selected.append(root)
@@ -379,6 +384,9 @@ class BivarInterControllerComparator(BaseInterControllerComparator):
         if not graph["legend"]:
             graph["legend"] = self.controllers
 
+        if cmdopts["plot_primary_axis"] is not None:
+            graph["primary_axis"] = cmdopts["plot_primary_axis"]
+
         for controller in self.things:
             valid_configurations = sum(r.controller == controller for r in roots)
             if valid_configurations > 1:
@@ -493,6 +501,8 @@ class BivarInterControllerComparator(BaseInterControllerComparator):
         concatenate them into a new .csv file which can be given to
         :func:`~sierra.core.graphs.summary_line`.
 
+        One set of files is generated for each value of the criteria which is not
+        on the X axis.
         """
         self.logger.debug(
             "Gathering data for '%s' from %s -> %s",
@@ -514,54 +524,22 @@ class BivarInterControllerComparator(BaseInterControllerComparator):
             self.logger.warning("%s missing for controller '%s'", csv_ipath, controller)
             return
 
-        if cmdopts["spread"] != "mean":
-            self.logger.warning(
-                "--spread is not supported with 1D CSVs sliced from 2D CSV for "
-                "linear generation: no stats will be included"
-            )
-
-        if spec["primary_axis"] == 0:
-            preparer = preprocess.IntraExpPreparer(
-                ipath_stem=pathset.stat_interexp_root,
-                ipath_leaf=spec["src"],
-                opath_stem=self.stage5_roots.csv_root,
-                criteria=criteria,
-                stat_center=self.cmdopts.get("center", "mean"),
-                stat_spread=self.cmdopts.get("spread", "none"),
-            )
-
-            opath_leaf = namecalc.for_cc(batch_leaf, spec["dest"], [spec["index"]])
+        preparer = preprocess.IntraExpPreparer(
+            ipath_stem=pathset.stat_interexp_root,
+            ipath_leaf=spec["src"],
+            opath_stem=self.stage5_roots.csv_root,
+            criteria=criteria,
+            stat_center=self.cmdopts.get("center", "mean"),
+            stat_spread=self.cmdopts.get("spread", "none"),
+        )
+        for i, exp_names in enumerate(_slices(criteria, spec["primary_axis"])):
             preparer.for_cc(
                 controller,
-                opath_leaf=opath_leaf,
+                opath_leaf=namecalc.for_cc(batch_leaf, spec["dest"], [i]),
                 index=spec["index"],
                 include_exp=spec["include_exp"],
+                exp_names=exp_names,
             )
-        else:
-            preparer = preprocess.IntraExpPreparer(
-                ipath_stem=pathset.stat_interexp_root,
-                ipath_leaf=spec["src"],
-                opath_stem=self.stage5_roots.csv_root,
-                criteria=criteria,
-                stat_center=self.cmdopts.get("center", "mean"),
-                stat_spread=self.cmdopts.get("spread", "none"),
-            )
-
-            exp_dirs = criteria.gen_exp_names()
-            xlabels, ylabels = utils.bivar_exp_labels_calc(exp_dirs)
-            xlabels = utils.exp_include_filter(
-                spec["include_exp"], xlabels, criteria.criterias[0].n_exp()
-            )
-
-            for col in ylabels:
-                col_index = ylabels.index(col)
-                opath_leaf = namecalc.for_cc(batch_leaf, spec["dest"], [col_index])
-                preparer.for_cc(
-                    controller,
-                    opath_leaf=opath_leaf,
-                    index=col_index,
-                    include_exp=spec["include_exp"],
-                )
 
     def _gen_graphs_1d(
         self,
@@ -571,31 +549,15 @@ class BivarInterControllerComparator(BaseInterControllerComparator):
         cmdopts: types.Cmdopts,
         spec: dict,
     ) -> None:
-        opath_leaf = namecalc.for_cc(batch_leaf, spec["dest"], [spec["index"]])
         info = criteria.graph_info(cmdopts, batch_output_root=pathset.output_root)
+        x_axis = (info.xticks, info.xticklabels, info.xlabel)
+        y_axis = (info.yticks, info.yticklabels, info.ylabel)
+
         if spec["primary_axis"] == 0:
-            n_exp = criteria.criterias[0].n_exp()
-            yticks = info.yticks
-            xticks = utils.exp_include_filter(spec["include_exp"], yticks, n_exp)
-
-            ytick_labels = info.yticklabels
-            xtick_labels = utils.exp_include_filter(
-                spec["include_exp"], ytick_labels, n_exp
-            )
-            xlabel = info.ylabel
+            (xticks, xticklabels, xlabel), (_, fixed_labels, fixed_name) = x_axis, y_axis
         else:
-            n_exp = criteria.criterias[1].n_exp()
-            yticks = info.xticks
-            xticks = utils.exp_include_filter(spec["include_exp"], yticks, n_exp)
+            (xticks, xticklabels, xlabel), (_, fixed_labels, fixed_name) = y_axis, x_axis
 
-            ytick_labels = info.xticklabels
-            xtick_labels = utils.exp_include_filter(
-                spec["include_exp"], ytick_labels, n_exp
-            )
-            xlabel = info.xlabel
-
-        # TODO: Fix no statistics support for these graphs
-        #
         # No model overlay for the bivariate path: model collation is only done
         # for the univariate comparators, so there is no collated .model file
         # for these graphs to read.
@@ -608,23 +570,62 @@ class BivarInterControllerComparator(BaseInterControllerComparator):
             model_root=None,
         )
 
-        graphs.summary_line(
-            pathset=paths,
-            input_stem=opath_leaf,
-            output_stem=opath_leaf,
-            medium="storage.csv",
-            stats_center=self.cmdopts.get("center", "mean"),
-            stats_spread=self.cmdopts.get("spread", "none"),
-            title=spec["title"],
-            xlabel=xlabel,
-            ylabel=spec["label"],
-            backend=cmdopts["graphs_backend"],
-            xticks=xticks,
-            xticklabels=xtick_labels,
-            legend=spec["legend"],
-            logyscale=cmdopts["plot_log_yscale"],
-            large_text=cmdopts["plot_large_text"],
-        )
+        all_names = criteria.gen_exp_names()
+        slices = _slices(criteria, spec["primary_axis"])
+
+        for i, exp_names in enumerate(slices):
+            # This graph only has the experiments in one slice, e.g., 2 of the 6
+            # in a 2x3 batch. Some batch criteria return one tick per value (2),
+            # which can be used directly. Others return one per experiment in the
+            # whole batch (6), so pick out those for the experiments in the slice.
+            ticks, labels, fixed = list(xticks), list(xticklabels), list(fixed_labels)
+            in_slice = [all_names.index(name) for name in exp_names]
+            if len(ticks) == len(all_names) != len(exp_names):
+                ticks = [ticks[j] for j in in_slice]
+            if len(labels) == len(all_names) != len(exp_names):
+                labels = [labels[j] for j in in_slice]
+            fixed_value = (
+                fixed[in_slice[0]]
+                if len(fixed) == len(all_names) != len(slices)
+                else fixed[i]
+            )
+
+            opath_leaf = namecalc.for_cc(batch_leaf, spec["dest"], [i])
+            graphs.summary_line(
+                pathset=paths,
+                input_stem=opath_leaf,
+                output_stem=opath_leaf,
+                medium="storage.csv",
+                stats_center=self.cmdopts.get("center", "mean"),
+                stats_spread=self.cmdopts.get("spread", "none"),
+                title=f"{spec['title']} ({fixed_name}: {fixed_value})".strip(),
+                xlabel=xlabel,
+                ylabel=spec["label"],
+                backend=cmdopts["graphs_backend"],
+                xticks=utils.exp_include_filter(
+                    spec["include_exp"], ticks, len(exp_names)
+                ),
+                xticklabels=utils.exp_include_filter(
+                    spec["include_exp"], labels, len(exp_names)
+                ),
+                legend=spec["legend"],
+                logyscale=cmdopts["plot_log_yscale"],
+                large_text=cmdopts["plot_large_text"],
+            )
+
+
+def _slices(criteria: bc.XVarBatchCriteria, primary_axis: int) -> list[list[str]]:
+    """Split a 2D batch into 1D slices along the primary axis.
+
+    Returns:
+        A list of experiment names for each value of the *other* criteria.
+    """
+    n0, n1 = (c.n_exp() for c in criteria.criterias)
+    grid = [[f"c1-exp{i}+c2-exp{j}" for j in range(n1)] for i in range(n0)]
+
+    if primary_axis == 0:
+        return [list(column) for column in zip(*grid)]
+    return grid
 
 
 __all__ = ["BivarInterControllerComparator", "UnivarInterControllerComparator"]

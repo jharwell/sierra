@@ -1,30 +1,26 @@
 mycategory:
-  - src_stem: 'somesubdir/foo'
-    dest_stem: 'bar'
+  - src: 'somesubdir/foo'
+    dest: 'bar'
     title: 'My Title'
     backend: "matplotlib"
 
     # The type of graph. Must be 'summary_line'.
     type: 'summary_line'
 
-    # List of names of the column within the source file that should be included
-    # on the plot. Must match EXACTLY (i.e. no fuzzy matching).
+    # The name of the column within the source file to plot. Must match EXACTLY (i.e. no fuzzy matching).
     col: 'col1'
 
-    # List of names of the plotted lines within the graph. Matched pairwise with
-    # the selected columns. Defaults to name of each plotted column if omitted.
+    # The name of the plotted line, as a list with one entry. Defaults to
+    # '<controller>+<scenario>' if omitted.
     legend:
-      - 'Column 1'
-      - 'Column 2'
-      - 'Column 3'
-      - '...'
+      - 'My line'
 
     # The index in the time series to use as the source for linegraph
     # data. -1=last index. Defaults to -1 if omitted.
     index: 14
 
-    # The label of the X-axis of the graph. Optional. Defaults to '' if omitted.
-    xlabel: 'X'
+    # The X-axis label always comes from the batch criteria, so 'xlabel' has no
+    # effect if set.
 
     # The label of the Y-axis of the graph. Optional. Defaults to '' if omitted.
     ylabel: 'Y'

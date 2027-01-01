@@ -77,6 +77,7 @@ def _run(pathset, generator, **kwargs):
 # ===========================================================================
 _STATS = [
     ("mean", "none"),
+    ("mean", "2sd"),
     ("mean", "conf95"),
     ("mean", "bw"),
     ("median", "none"),
@@ -167,7 +168,7 @@ def test_summary_line_with_model(make_pathset):
         legend=["throughput", "cost"],
         xticks=list(range(generate.N_EXP)),
         stats_center="mean",
-        stats_spread="conf95",
+        stats_spread="2sd",
     )
 
 

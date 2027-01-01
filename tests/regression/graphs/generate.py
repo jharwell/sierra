@@ -15,7 +15,7 @@ Determinism: the reference/baseline channels and Anscombe are pure functions of
 their index (byte-stable regression anchors). Noisy channels are drawn from a
 seeded generator, and -- crucially -- the spread siblings are computed
 *analytically* from a fixed noise model rather than sampled across runs, so the
-conf95/bw/iqr bands are real and reproducible without a Monte-Carlo step.
+2sd/bw/iqr bands are real and reproducible without a Monte-Carlo step.
 """
 
 # Core packages
@@ -50,7 +50,7 @@ def _write(df: pl.DataFrame, root: pathlib.Path, stem: str, ext: str) -> None:
 def _spread_siblings(
     root, stem, mean_vdims: pl.DataFrame, sigma: dict[str, np.ndarray]
 ) -> None:
-    """Write conf95 + bw + iqr siblings from a per-column sigma profile.
+    """Write 2sd + conf95 + bw + iqr siblings from a per-column sigma profile.
 
     Bands are computed from a normal model: stddev=sigma, quartiles at
     +/-0.674 sigma, whiskers at +/-1.5 IQR, CI of the median at
@@ -66,6 +66,8 @@ def _spread_siblings(
     iqr = {c: 2 * 0.674 * sigma[c] for c in cols}
 
     _write(frame(lambda m, s: s), root, stem, ".stddev")
+    # 8 runs: t(0.975, df=7) / sqrt(8)
+    _write(frame(lambda m, s: 0.836 * s), root, stem, ".ci95")
     _write(frame(lambda m, s: m), root, stem, ".median")
     _write(frame(lambda m, s: m - 0.674 * s), root, stem, ".q1")
     _write(frame(lambda m, s: m + 0.674 * s), root, stem, ".q3")

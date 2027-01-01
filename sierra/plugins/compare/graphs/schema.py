@@ -88,6 +88,11 @@ def resolve(graph, cmdopts: types.Cmdopts):
         if key not in resolved:
             resolved[key] = cmdopts[cmdopt]
 
+    # --things is a comma-separated string on the cmdline, but a legend is a
+    # list with one entry per thing.
+    if isinstance(resolved["legend"], str):
+        resolved["legend"] = resolved["legend"].split(",")
+
     return resolved
 
 

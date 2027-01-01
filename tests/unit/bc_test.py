@@ -68,8 +68,6 @@ def test_univar_argos():
     assert criteria.n_exp() == 5
 
 
-# Use jsonsim here too: its batch criteria have more than one thing in their
-# attr change set.
 def test_univar_jsonsim():
     args = [
         "sierra",
@@ -78,10 +76,10 @@ def test_univar_jsonsim():
         "--project=projects.sample_jsonsim",
         "--exp-setup=exp_setup.T5.K5",
         "--expdef-template=sierra-sample-project/exp/jsonsim/template.json",
-        "--scenario=cleanroom",
+        "--scenario=steady",
         "--expdef=expdef.json",
-        "--controller=signal.lowpass",
-        "--batch-criteria=fuel.1.10.C5",
+        "--controller=filter.lowpass",
+        "--batch-criteria=outlier_rate.0.10.C5",
         "--jsonsim-path=sierra-sample-project/plugins/jsonsim/jsonsim.py",
         "--pipeline",
         "1",
@@ -101,10 +99,10 @@ def test_univar_jsonsim():
         {},
         cmdopts,
         pathlib.Path(
-            "/tmp/sierra/projects.sample_jsonsim/signal.lowpass/fieldtest/template-fuel.1.10.C5/exp-inputs/"
+            "/tmp/sierra/projects.sample_jsonsim/filter.lowpass/moving/template-outlier_rate.0.10.C5/exp-inputs/"
         ),
         app.args,
-        "fieldtest",
+        "moving",
     )
 
     assert len(criteria.gen_attr_changelist()) == 5
@@ -113,8 +111,8 @@ def test_univar_jsonsim():
     assert dirnames[0] == "c1-exp0"
     assert dirnames[4] == "c1-exp4"
 
-    assert len(criteria.gen_attr_changelist()[0]) == 2
-    assert len(criteria.gen_attr_changelist()[4]) == 2
+    assert len(criteria.gen_attr_changelist()[0]) == 1
+    assert len(criteria.gen_attr_changelist()[4]) == 1
 
 
 def test_bivar_jsonsim():
@@ -122,7 +120,7 @@ def test_bivar_jsonsim():
     # lightweight jsonsim engine -- this tests the engine-agnostic bivar machinery
     # (cross-product cardinality + c1-exp{i}+c2-exp{j} naming), not any engine
     # specifics, so there's no reason to drive it through a heavyweight binary
-    # engine. max_speed.1.9.C5 x fuel.1.9.C4 -> 5 x 4 = 20 experiments.
+    # engine. noise_level.0.8.C5 x outlier_rate.0.10.C4 -> 5 x 4 = 20 experiments.
     args = [
         "sierra",
         "--sierra-root=/tmp/sierra",
@@ -130,12 +128,12 @@ def test_bivar_jsonsim():
         "--project=projects.sample_jsonsim",
         "--exp-setup=exp_setup.T5.K5",
         "--expdef-template=sierra-sample-project/exp/jsonsim/template.json",
-        "--scenario=cleanroom",
-        "--controller=signal.kalman",
+        "--scenario=steady",
+        "--controller=filter.raw",
         "--batch-criteria",
         "--expdef=expdef.json",
-        "max_speed.1.9.C5",
-        "fuel.1.9.C4",
+        "noise_level.0.8.C5",
+        "outlier_rate.0.10.C4",
         "--jsonsim-path=sierra-sample-project/plugins/jsonsim/jsonsim.py",
         "--exp-overwrite",
         "--pipeline",
@@ -145,7 +143,7 @@ def test_bivar_jsonsim():
     cmdopts = {
         "project": "projects.sample_jsonsim",
         "engine": "plugins.jsonsim",
-        "scenario": "cleanroom",
+        "scenario": "steady",
         "pipeline": [1],
         "expdef": "expdef.json",
     }
@@ -156,11 +154,11 @@ def test_bivar_jsonsim():
         {},
         cmdopts,
         pathlib.Path(
-            "/tmp/sierra/projects.sample_jsonsim/signal.kalman/cleanroom/"
-            "template-max_speed.1.9.C5+fuel.1.9.C4/exp-inputs"
+            "/tmp/sierra/projects.sample_jsonsim/filter.raw/steady/"
+            "template-noise_level.0.8.C5+outlier_rate.0.10.C4/exp-inputs"
         ),
         app.args,
-        "cleanroom",
+        "steady",
     )
     assert len(criteria.gen_attr_changelist()) == 20
 

@@ -226,11 +226,9 @@ class GraphCollator:
         # the proc.statistics plugin is not active.
         if center == "mean":
             stat_config = dict(config.STATS["mean"].spreads["none"].exts)
-            if self.cmdopts.get("spread", "none") == "conf95":
-                stat_config.update(config.STATS["mean"].spreads["conf95"].exts)
-
-            if self.cmdopts.get("spread", "none") == "bw":
-                stat_config.update(config.STATS["mean"].spreads["bw"].exts)
+            spread = self.cmdopts.get("spread", "none")
+            if spread in ("2sd", "conf95", "bw"):
+                stat_config.update(config.STATS["mean"].spreads[spread].exts)
 
         elif center == "median":
             stat_config = dict(config.STATS["median"].spreads["none"].exts)
@@ -638,6 +636,15 @@ def proc_batch_exp(
     # graphs in sub-processes here.
     for category in targets.inter_exp_calc(inter_config, controller_config, cmdopts):
         for graph in category:
+            # Not an error, so that one set of graphs can be used with both one
+            # and two batch criteria.
+            if graph["type"] == "heatmap" and criteria.cardinality() != 2:
+                _logger.debug(
+                    "Skipping %s: heatmaps across experiments need two batch criteria",
+                    graph["dest"],
+                )
+                continue
+
             _proc_single_graph(main_config, cmdopts, pathset, criteria, graph)
 
     _logger.info("All graphs processed successfully")

@@ -40,10 +40,12 @@ Random Seeds
 SIERRA injects a unique random seed into each run's copy of the
 template. The seed is written to the location specified by your engine
 plugin's random seed configuration — you do not need to add a token or
-placeholder for it. SIERRA generates new seeds for each batch by
-default; if you need to regenerate a batch with the same seed sequence
-(for debugging or exact replication), pass :ref:`--exp-overwrite
-<src/reference/cli:sierra---exp-overwrite>`.
+placeholder for it. If your engine doesn't do this, your project has to; see
+:ref:`tutorials/project/generators/exp`.
+
+SIERRA generates new seeds for each new batch. If you generate an existing batch again
+with :ref:`--exp-overwrite<src/reference/cli:sierra---exp-overwrite>`, it uses the same
+seeds, so that results are reproducible. Pass ``--no-preserve-seeds`` to get new ones.
 
 The ``random_seed`` attribute in the template file for the :xref:`ARGoS sample
 project <SIERRA_SAMPLE_PROJECT>` (``framework/experiment/@random_seed``) is an
@@ -72,7 +74,8 @@ See :ref:`plugins/expdef` for per-format token syntax and restrictions. One
 thing worth knowing when writing batch criteria: for JSON and YAML templates,
 SIERRA treats keys mapping to scalars and keys mapping to nested objects
 differently ---you can only target scalar-valued keys from
-``gen_attr_changelist()``. Targeting a subtree key raises an error.  XPath
+``gen_attr_changelist()``. If you target a subtree key, SIERRA logs a warning and
+doesn't make the change (see :ref:`arch/adr/0023`).  XPath
 expressions in XML templates use standard Python :mod:`xml.etree.ElementTree`
 syntax.
 

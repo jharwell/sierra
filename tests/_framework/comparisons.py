@@ -72,63 +72,61 @@ class ComparisonSpec:
 
 
 # --- The lightweight (jsonsim) comparison registry -------------------------
-# The comparison-root fragments follow the SIERRA naming
-# ``{kind}-{measure}``, so e.g. ``cc-signal-summary-measured``.
 
 _JS_PROJECT = "projects.sample_jsonsim"
-JS_KALMAN = "signal.kalman"
-_LOWPASS = "signal.lowpass"
-_BANDPASS = "signal.bandpass"
-_BANDSTOP = "signal.bandstop"
-JS_CLEANROOM = "cleanroom"
-JS_FIELDTEST = "fieldtest"
+JS_RAW = "filter.raw"
+JS_AVERAGE = "filter.average"
+JS_LOWPASS = "filter.lowpass"
+JS_STEADY = "steady"
+JS_MOVING = "moving"
 
-#: The two inter-exp measures stage 5 compares (bare inter-exp graph dests).
-_JS_MEASURES = ["signal-summary"]
+#: Collated output of each kind of comparison -> # rows (one per experiment).
+_JS_ROWS_CC = {"cc-final-error": 5}
+_JS_ROWS_SC = {"sc-final-error": 5}
 
-# --- run-confirmed numbers ---
-_JS_MEASURE_ROWS_CC = {f"cc-{m}": 5 for m in _JS_MEASURES}
-_JS_MEASURE_ROWS_SC = {f"sc-{m}": 5 for m in _JS_MEASURES}
-
-#: Inter-controller univariate: signal.kalman vs signal.lowpass, one scenario.
+#: Inter-controller univariate, one scenario.
 JS_CC_UNIVAR = ComparisonSpec(
     kind="cc",
-    things=(JS_KALMAN, _LOWPASS),
+    things=(JS_RAW, JS_LOWPASS),
     project=_JS_PROJECT,
-    n_graphs=len(_JS_MEASURES),
-    measure_rows=_JS_MEASURE_ROWS_CC,
+    n_graphs=len(_JS_ROWS_CC),
+    measure_rows=_JS_ROWS_CC,
 )
 
-#: Inter-scenario univariate: one controller across cleanroom vs fieldtest.
+#: Inter-scenario univariate, one controller.
 JS_SC_UNIVAR = ComparisonSpec(
     kind="sc",
-    things=(JS_CLEANROOM, JS_FIELDTEST),
+    things=(JS_STEADY, JS_MOVING),
     project=_JS_PROJECT,
-    n_graphs=len(_JS_MEASURES),
-    measure_rows=_JS_MEASURE_ROWS_SC,
+    n_graphs=len(_JS_ROWS_SC),
+    measure_rows=_JS_ROWS_SC,
 )
 
-#: Inter-controller model collation (needs the modelrunner in stages 1-4).
+#: Inter-controller model collation (needs the modelrunner in stage 3).
 JS_CC_MODELS = ComparisonSpec(
     kind="cc",
-    things=(JS_KALMAN, _LOWPASS),
+    things=(JS_RAW, JS_LOWPASS),
     project=_JS_PROJECT,
-    model_rows=_JS_MEASURE_ROWS_CC,
+    model_rows=_JS_ROWS_CC,
 )
 
 #: Inter-scenario model collation.
 JS_SC_MODELS = ComparisonSpec(
     kind="sc",
-    things=(JS_CLEANROOM, JS_FIELDTEST),
+    things=(JS_STEADY, JS_MOVING),
     project=_JS_PROJECT,
-    model_rows=_JS_MEASURE_ROWS_SC,
+    model_rows=_JS_ROWS_SC,
 )
 
-#: Inter-controller BIVARIATE: only a graph-file count is asserted (one graph
-#: per measure), mirroring the ARGoS bivar checker.
-JS_CC_BIVAR = ComparisonSpec(
-    kind="cc",
-    things=(_BANDPASS, _BANDSTOP),
-    project=_JS_PROJECT,
-    n_graphs=len(_JS_MEASURES),
-)
+#: Inter-controller BIVARIATE, by primary axis: the grid is 2x3, so there is one
+#: graph for each value of the criteria which is not on the X axis.
+JS_CC_BIVAR = {
+    axis: ComparisonSpec(
+        kind="cc",
+        things=(JS_AVERAGE, JS_LOWPASS),
+        project=_JS_PROJECT,
+        n_graphs=n_graphs,
+        measure_rows={"cc-final-error": n_rows},
+    )
+    for axis, n_graphs, n_rows in ((0, 3, 2), (1, 2, 3))
+}

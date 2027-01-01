@@ -1,73 +1,150 @@
+..
+   Copyright 2026 John Harwell, All rights reserved.
+
+   SPDX-License-Identifier:  MIT
+
 .. _tutorials/project/hooks:
 
-=====================
-Python Pipeline Hooks
-=====================
+=========================
+Change How SIERRA Works
+=========================
 
-SIERRA allows a number of different elements of its pipeline to be customized
-and extend by a :term:`Project`. To override part of a stage of the SIERRA
-pipeline, you must create a ``pipeline/stageX`` directory structure in your
-project directory, where ``stageX`` is the stage you want to override part of.
+Most things a :term:`Project` needs can be done with its configuration files. This
+page is for when they can't.
 
-.. NOTE:: This is the most advanced feature of SIERRA, and strange things may
-          happen or things might not work right if you don't call the
-          ``super()`` version of whatever functions you are overriding in your
-          hook.
+First, check whether you need a hook at all:
 
-.. WARNING:: Don't try to override parts of the pipeline which are not listed
-             below. It will probably not work, and even if it does there is
-             every chance that it will break stuff.
+.. list-table::
+   :header-rows: 1
+   :widths: 55 45
 
-Multi-Stage Hooks
-=================
+   * - I want to...
+     - Do this
 
-Base Batch Criteria
--------------------
+   * - Calculate something SIERRA doesn't from my output
+     - Write a :ref:`--proc plugin <tutorials/plugins/proc>`
 
-Suppose you want to extend one of the following core SIERRA classes to add
-additional attributes/methods you want to be accessible to all :term:`Batch
-Criteria` in your project:
+   * - Generate something other than graphs, such as tables
+     - Write a :ref:`--prod plugin <tutorials/plugins/prod>`
 
-- :class:`~sierra.core.variables.batch_criteria.BaseBatchCriteria`
+   * - Compare results in a different way
+     - Write a :ref:`--compare plugin <tutorials/plugins/compare>`
 
-- :class:`~sierra.core.variables.batch_criteria.UnivarBatchCriteria`
+   * - Use a different kind of graph
+     - Write a :ref:`--prod plugin <tutorials/plugins/prod>`
 
-- :class:`~sierra.core.variables.batch_criteria.XVarBatchCriteria`
+   * - Run a different version of a built-in plugin
+     - Copy it, give it a new name, and select it on the cmdline
 
-To do this, do the following:
+   * - Share graph definitions between projects
+     - `Share Configuration Between Projects`_
 
-#. Create ``variables/batch_criteria.py`` in the root directory for your
-   project.
+   * - Generate or change configuration with code
+     - `Share Configuration Between Projects`_
 
-#. Override one or more of the classes above, and SIERRA will then select your
-   version of said override classes when running. Exactly where SIERRA is
-   looking/what module it uses when a given class is requested can be seen with
-   ``--log-level=TRACE``.
+   * - Add something to all my batch criteria
+     - `Extend All Batch Criteria`_
 
-.. WARNING:: Don't override or extend any of the interfaces! It will causes
-             static analysis and/or runtime errors.
+A *hook* is a file in your project which SIERRA uses instead of one of its own. It
+applies whenever the project is used, without any cmdline arguments.
 
-Stage 4 Hooks
-=============
+.. WARNING:: Only the hooks on this page are supported. Replacing other parts of
+             SIERRA in the same way might work, but can break in any release.
 
-Tiered YAML Config
-------------------
+.. _tutorials/project/hooks/yaml:
 
-Suppose you have some graphs which are common to multiple SIERRA projects, and
-you don't want to have to duplicate the graph definitions in the ``.yaml``
-files. You can put those definitions in a single location and then add them to
-the ``.yaml`` graph definitions that are unique to the :term:`Project` as
-follows:
+Share Configuration Between Projects
+====================================
 
-#. Create ``pipeline/stage4/graphs/loader.py``.
+SIERRA uses the ``load_config()`` function to find out which graphs to generate. If
+your project has a ``pipeline/yaml.py``, the version in there is used instead. This
+one adds the graphs in ``projects/shared/graphs.yaml`` to the project's own:
 
-#. Extend/override the
-   :func:`sierra.core.pipeline.yaml.load_config()` function:
+.. code-block:: python
+   :caption: pipeline/yaml.py
 
-   .. code-block:: python
+   import pathlib
+   import typing as tp
 
-      import sierra.core.pipeline import yaml
-      from sierra.core import types
+   from sierra.core import config, types
+   from sierra.core.pipeline import yaml
 
-      def load_config(cmdopts: types.Cmdopts, name: str) -> tp.Optional[types.YAMLDict]:
-          ...
+   SHARED = pathlib.Path(__file__).parents[2] / "shared"
+
+
+   def load_config(cmdopts: types.Cmdopts, name: str) -> tp.Optional[types.YAMLDict]:
+       loaded = yaml.load_config(cmdopts, name)
+
+       if name == config.PROJECT_YAML.graphs:
+           shared = yaml.load_config({**cmdopts, "project_config_root": str(SHARED)}, name)
+           for section, categories in (shared or {}).items():
+               loaded[section] = {**categories, **loaded.get(section, {})}
+
+       return loaded
+
+For example, with this file, every project with the hook can use the ``HG_error``
+category in its ``controllers.yaml``:
+
+.. code-block:: yaml
+   :caption: ../shared/graphs.yaml
+
+   intra-exp:
+     HG_error:
+       - src: tracking
+         dest: error-dist
+         type: histogram
+         cols: [error]
+
+- Call SIERRA's version first, and change what it returns. If you don't, your
+  project's own files are ignored.
+
+- The function is called for each file, so check ``name``.
+
+- If a category is defined in both places, this uses the one from the project.
+
+- ``inter-controller`` and ``inter-scenario`` are lists of graphs without
+  categories, so combining those needs ``shared + own`` instead.
+
+- The result is checked in the same way as a normal ``graphs.yaml``, so mistakes are
+  still reported.
+
+Only stages 3-5 use this hook, and only for ``graphs.yaml``, and for the lists of
+graphs in ``controllers.yaml``. The changes to the template in
+``controllers.yaml``, the ``imagize`` section of ``graphs.yaml``, and the other files
+are always read directly.
+
+.. _tutorials/project/hooks/bc:
+
+Extend All Batch Criteria
+=========================
+
+To add methods or attributes to all :term:`Batch Criteria` in your project, make them
+inherit from a class of your own, which inherits from
+:class:`~sierra.core.variables.batch_criteria.UnivarBatchCriteria`. This doesn't need
+a hook.
+
+However, SIERRA itself always works with a single
+:class:`~sierra.core.variables.batch_criteria.XVarBatchCriteria`, which contains all
+of the criteria on the cmdline, even if there is only one. This is what plugins and
+models get as ``criteria``. To change it, create ``variables/batch_criteria.py``:
+
+.. code-block:: python
+   :caption: variables/batch_criteria.py
+
+   from sierra.core.variables import batch_criteria
+   from sierra.core.variables.batch_criteria import factory
+
+
+   class XVarBatchCriteria(batch_criteria.XVarBatchCriteria):
+       def n_runs_total(self, n_runs: int) -> int:
+           return self.n_exp() * n_runs
+
+The class must have this name, and ``factory`` must be imported, because SIERRA uses
+both from this file instead of its own. If you replace existing methods, call the
+original with ``super()``.
+
+Checking That a Hook Is Used
+============================
+
+Run with ``--log-level=TRACE``, and look for messages about the module you are
+replacing. They say where SIERRA looked for it, and which one it used.

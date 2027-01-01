@@ -4,11 +4,10 @@
 Create A New Batch Criteria
 ===========================
 
-If you have a new experimental variable that you have added to your C++ library,
-**AND** which is exposed via the input file, then you need to do the
-following to get it to work with SIERRA as a :term:`Batch Criteria`. For the
-purposes of this tutorial, we will assume that the :term:`Engine` you are
-using supports XML; analogous steps apply for other file formats.
+If you want to vary something in your input file which there is no :term:`Batch
+Criteria` for yet, you need to create one. For a complete, working example, see
+step 7 of :ref:`tutorials/project/first-project`. This page describes everything a batch
+criteria can do. The examples are for XML; analogous steps apply for other file formats.
 
 Required Steps
 ==============
@@ -45,7 +44,8 @@ Required Steps
 
    #. Name of the attribute you want to modify within the parent element.
 
-   #. The new value as a string (integers will throw an exception).
+   #. The new value. For XML this must be a string; JSON and YAML also accept numbers
+      and lists.
 
    ``gen_tag_rmlist()`` - Given whatever parameters that your variable was
    passed during initialization, generate a list of sets, where each set is all
@@ -98,8 +98,11 @@ Required Steps
 
       import pathlib
 
+      from sierra.core import types
+
       def factory(cli_arg: str,
-                  main_config: dict,
+                  main_config: types.YAMLDict,
+                  cmdopts: types.Cmdopts,
                   batch_input_root: pathlib.Path,
                   **kwargs) -> MyVar:
       """
@@ -123,12 +126,7 @@ Required Steps
 
    #. Call the parser for your variable, as defined above.
 
-   #. Return a custom instance of your class that is named according to the
-      specific batch criteria string passed on the command line which inherits
-      from ``MyVar`` variable base class you defined above, and that has an
-      ``__init__()`` function that calls the ``__init__()`` function of your
-      base variable. To dynamically create a new class which is derived from
-      your ``MyVar`` class, you can use the ``type()`` function.
+   #. Return an instance of your class.
 
    See ``<sierra>/plugins/argos/variables/population_size.py`` for a simple
    example of this.

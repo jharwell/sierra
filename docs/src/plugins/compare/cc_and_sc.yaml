@@ -13,7 +13,7 @@ inter-controller:
   # output directory for each batch experiment which contains the information
   # to collate across controllers/scenarios.
   #
-  # The src_stem must match the dest_stem from an inter-experiment line graph
+  # The src must match the dest from an inter-experiment line graph
   # in order to generate the comparison graph!
   #
   # Note that if you are using bivariate batch criteria + intra-scenario
@@ -24,9 +24,9 @@ inter-controller:
   # 2D csv you want to us as source. Frequently you are interested in steady
   # state behavior, so putting 'n_intervals - 1' is desired.
   #
-  # If the src_stem is from a CSV you generated outside of the SIERRA
+  # If the src is from a CSV you generated outside of the SIERRA
   # core/via a hook, then this restriction does not apply.
-  - src_stem: PM-ss-raw
+  - src: PM-ss-raw
 
     # The filename (no path, extent) of the .csv file within the
     # controller/scenario comparison directory in ``--sierra-root`` (outside
@@ -34,7 +34,7 @@ inter-controller:
     # the data collated from each batch experiment. I usually put a prefix
     # such as ``cc`` (controller comparison) to help distinguish these graphs
     # from the collated graphs in stage 4.
-    dest_stem: cc-PM-ss-raw
+    dest: cc-PM-ss-raw
 
     # The type of graph. Must be 'comparison_line'.
     #
@@ -55,9 +55,9 @@ inter-controller:
     label: 'Avg. Object Collection Rate'
 
     # For bivariate batch criteria, select which criteria should be on the X
-    # axis of the comparison linegraphs. 0=criteria1, 1=criteria2. Ignored for
-    # univariate batch criteria. This key is optional, and defaults to 0 if
-    # omitted.
+    # axis of the comparison linegraphs. 0=criteria1, 1=criteria2. One graph is
+    # generated for each value of the other criteria. Ignored for univariate
+    # batch criteria. This key is optional, and defaults to 0 if omitted.
     primary_axis: 0
 
     # Which point in the time series from each batch experiment to use as the

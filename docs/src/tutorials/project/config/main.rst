@@ -1,3 +1,5 @@
+.. _tutorials/project/config/main:
+
 ================
 config/main.yaml
 ================

@@ -44,7 +44,8 @@ def generate(  # noqa: PLR0913,PLR0917
 ) -> bool:
     """Generate a linegraph from a :term:`Batch Summary Data` file.
 
-    Possibly shows the 95% confidence interval or box and whisker plots,
+    Possibly shows two standard deviations around the mean, its 95%
+    confidence interval, or box and whisker plots,
     according to configuration.
 
     Attributes:
@@ -146,7 +147,7 @@ def generate(  # noqa: PLR0913,PLR0917
     plot.opts(legend_position="bottom")
 
     # Plot lines after stats so they show on top
-    plot *= _plot_lines(dataset, model_info, legend, backend)
+    plot *= _plot_lines(dataset, model_info, legend, backend, vdim_color)
 
     # Add X,Y labels
     plot.opts(ylabel=ylabel, xlabel=xlabel)
@@ -182,8 +183,11 @@ def _plot_lines(
     model_info: models.ModelInfo,
     legend: list[str],
     backend: str,
+    vdim_color: dict[str, str],
 ) -> hv.NdOverlay:
-    # Plot the curve(s)
+    # Plot the curve(s). These are in an Overlay, whose default colors are NOT in
+    # the order build_color_map() uses, so they have to be set explicitly to match
+    # the statistics.
     plot = hv.Overlay(
         [
             hv.Curve(
@@ -191,14 +195,19 @@ def _plot_lines(
                 kdims=dataset.kdims[0],
                 vdims=vdim,
                 label=legend[dataset.vdims.index(vdim)],
-            )
+            ).opts(color=vdim_color[vdim.name])
             for vdim in dataset.vdims
         ]
     )
 
     # Plot the points for each curve
     plot *= hv.Overlay(
-        [hv.Points((dataset[dataset.kdims[0]], dataset[v])) for v in dataset.vdims]
+        [
+            hv.Points((dataset[dataset.kdims[0]], dataset[v])).opts(
+                color=vdim_color[v.name]
+            )
+            for v in dataset.vdims
+        ]
     )
 
     if model_info.dataset:

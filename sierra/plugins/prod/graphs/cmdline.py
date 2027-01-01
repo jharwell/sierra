@@ -79,24 +79,10 @@ def _build_multistage(cmdline: PluginCmdline) -> PluginCmdline:
         "--plot-primary-axis",
         type=int,
         help="""
-             This option allows you to override the primary axis, which is
-             normally is computed based on the batch criteria.
+             Which of two batch criteria to put on the X axis when comparing
+             controllers. Overrides ``primary_axis`` in ``graphs.yaml``.
 
-             For example, in a bivariate batch criteria composed of
-
-                 - :ref:`plugins/engine/argos/bc/population-size` on the X axis
-                   (rows)
-
-                 - Another batch criteria which does not affect system size
-                   (columns)
-
-             Metrics will be calculated by computing across .csv rows and
-             projecting down the columns by default.  Passing a value of 1 to
-             this option will override this calculation, which can be useful in
-             bivariate batch criteria in which you are interested in the effect
-             of the OTHER criteria on various performance measures.
-
-             0=criteria of interest varies across `rows`.
+             0=first criteria.
 
              1=criteria of interest varies across `columns`.
 

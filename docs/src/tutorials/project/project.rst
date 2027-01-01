@@ -1,10 +1,13 @@
 .. _tutorials/project/project:
 
-=============================
-Creating a New SIERRA Project
-=============================
+================================
+What Goes in a SIERRA Project
+================================
 
-.. IMPORTANT:: There are several :xref:`sample projects<SIERRA_SAMPLE_PROJECT`
+This page describes all parts of a project. To build one step by step, see
+:ref:`tutorials/project/first-project`.
+
+.. IMPORTANT:: There are several :xref:`sample projects<SIERRA_SAMPLE_PROJECT>`
                available for all of SIERRA's built-in engines and execution
                environments which can be used in tandem with this guide to build
                your own project.
@@ -16,11 +19,11 @@ Before beginning, determine the following:
 
 - Do you need to create a new :term:`Engine` for your :term:`Project`? Unless
   the simulator/hardware engine you want to use already has a SIERRA plugin,
-  you will have to do this. If so, following :ref:`tutorials/plugins/engine`.
+  you will have to do this. If so, follow :ref:`tutorials/plugins/engine`.
 
   .. NOTE:: Currently there is no way to share projects across engines; any
-   common code will have to be put into common python files and imported as
-   needed.
+            common code will have to be put into common python files and imported as
+            needed.
 
 - Do you need to create a new execution environment for your :term:`Project`? If
   you are targeting a simulator of some sort, you probably don't have to, at
@@ -80,7 +83,7 @@ Steps
 =====
 
 #. Create the directory which will hold your :term:`Project`. The directory
-   *containing* your project (i.e., it's parent directoly) must be on
+   *containing* your project (i.e., its parent directory) must be on
    :envvar:`SIERRA_PLUGIN_PATH` or SIERRA won't be able to find your
    project. For example, if your project is ``fizzbuzz_awesome``, and that
    directory is in ``projects`` as ``/path/to/projects/fizzbuzz_awesome``, then
@@ -119,6 +122,12 @@ Steps
            - :ref:`plugins/compare/graphs`
 
            - :ref:`plugins/prod/render`
+
+        .. tab-item:: ``collate.yaml``
+
+           Configuration for which columns to collect from all runs into one
+           file. This file is optional. See :ref:`plugins/proc/collate` for
+           documentation.
 
         .. tab-item:: ``models.yaml``
 
@@ -160,17 +169,24 @@ Steps
      ``--scenario`` arguments used by SIERRA. See
      :ref:`tutorials/plugins/devguide/cmdline` for steps.
 
-   - ``project.py`` - Magic cookie python file that tells SIERRA that the
-     enclosing directory is a project plugin.
+   - ``models/`` - :term:`Models <Model>` to compare results against. This
+     directory is optional. See :ref:`tutorials/project/models`.
+
+   - ``pipeline/`` - Replacements for parts of SIERRA. This directory is
+     optional. See :ref:`tutorials/project/hooks`.
+
+   - ``.sierraplugin`` and ``__init__.py`` - Tell SIERRA that the enclosing
+     directory is a project. Both are required. See
+     :ref:`tutorials/plugins/devguide/schemas`.
 
 #. Configure your project so SIERRA understands how to generate
    :term:`Experimental Run` inputs and process outputs correctly by following
    :ref:`tutorials/project/config`.
 
 #. Define graphs to be generated from :term:`Experiment` outputs by following
-   :ref:`plugins/prod/graphs`. Strictly speaking this is optional, but
-   automated graph generation during stage 4 is one of the most useful parts of
-   SIERRA, so its kind of silly if you don't do this.
+   :ref:`plugins/prod/graphs`. This is optional, but automated graph
+   generation during stage 4 is one of the most useful parts of SIERRA. See
+   :ref:`tutorials/project/graphs` for a walkthrough.
 
 #. Setup your :ref:`--expdef-template<src/reference/cli:sierra---expdef-template>`
    appropriately by following :ref:`user-guide/experiment-templates`.
@@ -182,4 +198,4 @@ Optional Steps
    specific to your project by following :ref:`tutorials/project/new-bc`.
 
 #. Define one or more :term:`Models <Model>` to run to compare with empirical
-   data.
+   data by following :ref:`tutorials/project/models`.

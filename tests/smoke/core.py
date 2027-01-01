@@ -214,7 +214,7 @@ def core_parallelism(session):
         session,
         project=_JSONSIM.project,
         controller=_JSONSIM.controller,
-        scenario="cleanroom",
+        scenario="steady",
         bc=bc,
         template_stem=_JSONSIM.template_stem,
     )
@@ -257,7 +257,7 @@ def core_stage5_univar(session):
     lives in ``tests/smoke/plugin/compare/graphs.py``; here we assert only that
     dispatch produced the comparison output tree.
     """
-    controllers = ["signal.kalman", "signal.lowpass"]
+    controllers = ["filter.raw", "filter.lowpass"]
 
     # Generate stage 1-4 data for both controllers in one scenario.
     for c in controllers:
@@ -266,7 +266,7 @@ def core_stage5_univar(session):
             .set("--controller", c)
             .set("--batch-criteria", _JSONSIM.batch_criteria)
             .set("--spread", "bw")
-            .set("--scenario", "cleanroom")
+            .set("--scenario", "steady")
             .pipeline(1, 2, 3, 4)
             .render()
         )
@@ -294,7 +294,7 @@ def core_stage5_univar(session):
     cc_graph_root = (
         pathlib.Path(session.env["SIERRA_ROOT"])
         / _JSONSIM.project
-        / "signal.kalman+signal.lowpass-cc-graphs"
+        / "filter.raw+filter.lowpass-cc-graphs"
     )
     assert cc_graph_root.is_dir(), f"{cc_graph_root} not created by stage 5"
     assert any(cc_graph_root.iterdir()), f"{cc_graph_root} is empty"

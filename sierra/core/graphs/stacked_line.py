@@ -272,31 +272,6 @@ def _plot_model(
     return plot
 
 
-def _build_color_map(
-    dataset: hv.Dataset, legend: tp.Optional[list[str]]
-) -> dict[str, str]:
-    """Map each vdim NAME to the color HoloViews will use for its curve.
-
-    The curves are drawn as an NdOverlay keyed by label, and HoloViews assigns
-    colors from the default Cycle in SORTED key order (not dataframe order). To
-    keep the bw boxes color-matched to their curves, we replicate that exact
-    assignment here: sort the labels, zip them against the cycle, then map back
-    from label to the originating vdim name.
-    """
-    colors = hv.Cycle().values
-    # vdim-name -> label (falls back to the name itself when no legend given)
-    name_to_label = {
-        vdim.name: (legend[i] if legend else vdim.name)
-        for i, vdim in enumerate(dataset.vdims)
-    }
-    # HoloViews colors NdOverlay entries in sorted-key order.
-    sorted_labels = sorted(name_to_label.values())
-    label_to_color = {
-        lab: colors[i % len(colors)] for i, lab in enumerate(sorted_labels)
-    }
-    return {name: label_to_color[label] for name, label in name_to_label.items()}
-
-
 # 2024/09/13 [JRH]: The union is for compatability with type checkers in
 # python {3.8,3.11}.
 def _read_models(

@@ -363,11 +363,13 @@ translate directly; replace the engine, project, and template arguments:
    --expdef-template=exp/jsonsim/template.json \
    --n-runs=3 \
    --engine=plugins.jsonsim \
+   --jsonsim-path=plugins/jsonsim/jsonsim.py \
+   --expdef=expdef.json \
    --project=projects.sample_jsonsim \
    --execenv=hpc.local \
-   --controller=signal.kalman \
-   --scenario=cleanroom \
-   --batch-criteria max_speed.1.9.C3
+   --controller=filter.lowpass \
+   --scenario=steady \
+   --batch-criteria noise_level.0.8.C3
 
 .. code-block:: bash
 
@@ -377,11 +379,13 @@ translate directly; replace the engine, project, and template arguments:
    --expdef-template=exp/yamlsim/template.yaml \
    --n-runs=3 \
    --engine=plugins.yamlsim \
+   --yamlsim-path=plugins/yamlsim/yamlsim.py \
+   --expdef=expdef.yaml \
    --project=projects.sample_yamlsim \
    --execenv=hpc.local \
-   --controller=default.default \
-   --scenario=scenario1 \
-   --batch-criteria noise_floor.1.9.C3
+   --controller=classifier.single \
+   --scenario=clear \
+   --batch-criteria noise_floor.0.8.C3
 
 All other SIERRA flags — :ref:`--execenv<src/reference/cli:sierra---execenv>`,
 :ref:`--n-runs<src/reference/cli:sierra---n-runs>`,
@@ -457,15 +461,13 @@ examples below use the ARGoS sample project but the flags work identically with
 other engines.
 
 Stage 5 is not part of the default pipeline and must be requested explicitly
-with :ref:`--pipeline 5<src/reference/cli:sierra---pipeline>`. SIERRA
-derives ``--scenario`` and
-:ref:`--batch-criteria<src/reference/cli:sierra---batch-criteria>` from the
-existing output tree, so they do not need to be passed.
+with :ref:`--pipeline 5<src/reference/cli:sierra---pipeline>`. For a
+walkthrough with output, see :ref:`tutorials/project/comparing`.
 
 Scenario Comparison
 -------------------
 
-Compare a single controller across all scenarios it has been run on:
+Compare a single controller across several scenarios it has been run in:
 
 .. code-block:: bash
 
@@ -476,18 +478,18 @@ Compare a single controller across all scenarios it has been run on:
    --across=scenarios \
    --spread=conf95 \
    --bc-cardinality=1 \
-   --things=foraging.footbot_foraging
+   --batch-criteria population_size.Log8 \
+   --controller=foraging.footbot_foraging \
+   --things=LowBlockCount.10x10x2,HighBlockCount.10x10x2
 
-SIERRA finds all scenarios the ``foraging.footbot_foraging`` controller has been
-run on and generates comparison graphs according to the configuration in
-``graphs.yaml``, with 95% confidence intervals. If the controller was run with
-multiple batch criteria in the same scenario, SIERRA generates a unique set of
-graphs for each scenario–batch-criteria combination.
+SIERRA generates the graphs in the ``inter-scenario`` section of ``graphs.yaml``. The
+controller must have been run with only one batch criteria in each scenario under this
+``--sierra-root``; otherwise the comparison is ambiguous, and is skipped with a warning.
 
 Controller Comparison
 ---------------------
 
-Compare multiple controllers in the scenarios they have all been run on:
+Compare multiple controllers in a scenario they have all been run in:
 
 .. code-block:: bash
 
@@ -498,9 +500,9 @@ Compare multiple controllers in the scenarios they have all been run on:
    --across=controllers \
    --spread=conf95 \
    --bc-cardinality=1 \
-   --things=foraging.footbot_foraging,foraging.footbot_foraging-slow
+   --batch-criteria population_size.Log8 \
+   --scenario=LowBlockCount.10x10x2 \
+   --things=foraging.footbot_foraging,foraging.footbot_foraging_slow
 
-SIERRA finds all scenarios where *both* controllers have been run and generates
-per-scenario comparison graphs according to ``graphs.yaml``, with 95% confidence
-intervals. If multiple batch criteria were used in the same scenario, a unique
-graph set is generated for each scenario–batch-criteria combination.
+SIERRA generates the graphs in the ``inter-controller`` section of ``graphs.yaml``. You can
+leave out ``--scenario`` if all controllers have been run in only one.

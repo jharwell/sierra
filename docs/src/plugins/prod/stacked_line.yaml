@@ -1,6 +1,6 @@
 mycategory:
-  - src_stem: 'somesubdir/foo'
-    dest_stem: 'bar'
+  - src: 'somesubdir/foo'
+    dest: 'bar'
     backend: "matplotlib"
     title: 'My Title'
 
@@ -26,7 +26,8 @@ mycategory:
       - 'Column 3'
       - '...'
 
-    # The label of the X-axis of the graph. Optional. Defaults to '' if omitted.
+    # The label of the X-axis of the graph. Optional. Defaults to 'Time' if
+    # omitted.
     xlabel: 'X'
 
     # The label of the Y-axis of the graph. Optional. Defaults to '' if omitted.

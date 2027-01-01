@@ -22,6 +22,7 @@ dependencies = [
     # python3.10+ only. So the fix is in two stages, only one of which I control.
     "matplotlib >=3.9.0, <3.10.0",
     "scikit-learn",
+    "scipy",
     "hvplot",
     "coloredlogs",
     "distro",

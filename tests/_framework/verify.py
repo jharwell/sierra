@@ -58,7 +58,7 @@ def _stat_exts(center: tp.Optional[str], spread: tp.Optional[str]) -> tp.List[st
     ALWAYS sourced from ``sierra.core.config.STATS`` -- never from the literal
     ``--center``/``--spread`` names. This matters because the file suffix a
     measure produces is not necessarily its option name (e.g. a spread of
-    ``conf95`` may emit ``.stddev``), and SIERRA's config is the authority on
+    ``2sd`` may emit ``.stddev``), and SIERRA's config is the authority on
     that mapping. Any manifest path containing ``{stat}`` is expanded over the
     returned extensions.
 

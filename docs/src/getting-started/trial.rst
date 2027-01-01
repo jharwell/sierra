@@ -76,8 +76,8 @@ follow the instructions for it.
 
    .. tab-item:: JSONSim / YAMLSim
 
-      No engine-specific setup needed. These engines are included with SIERRA
-      and run directly.
+      No engine-specific setup needed. These engines are small Python scripts in
+      the sample project, so they are the fastest way to try out SIERRA.
 
 Step 2: Install Full Plugin Dependencies
 ========================================
@@ -126,20 +126,20 @@ Step 3: Clone and Build the Sample Project
 
    .. tab-item:: ROS1+Gazebo
 
-      Based on the `turtlebot3 simulation tutorials
-      <https://github.com/ROBOTIS-GIT/turtlebot3_simulations>`_:
+      No build step needed. The launch files come from the Turtlebot3 packages you
+      installed in Step 1.
 
       .. code-block:: bash
 
          git clone https://github.com/jharwell/sierra-sample-project.git
-         cd sierra-sample-project/ros1gazebo
-         catkin init
-         catkin config --extend=$HOME/.local/ros/noetic
-         catkin build
 
    .. tab-item:: JSONSim / YAMLSim
 
       No build step needed.
+
+      .. code-block:: bash
+
+         git clone https://github.com/jharwell/sierra-sample-project.git
 
 Step 4: Set Up the Runtime Environment
 ======================================
@@ -164,7 +164,9 @@ Step 4: Set Up the Runtime Environment
 
    .. tab-item:: JSONSim / YAMLSim
 
-      export SIERRA_PLUGIN_PATH=$HOME/research/sierra-sample-project
+      .. code-block:: bash
+
+         export SIERRA_PLUGIN_PATH=$HOME/research/sierra-sample-project
 
 Step 5: Run SIERRA
 ==================
@@ -246,14 +248,17 @@ sample project to ``$HOME/research``; adjust if needed.
            --expdef-template=$HOME/research/sierra-sample-project/exp/jsonsim/template.json \
            --n-runs=4 \
            --engine=plugins.jsonsim \
+           --jsonsim-path=$HOME/research/sierra-sample-project/plugins/jsonsim/jsonsim.py \
+           --expdef=expdef.json \
            --project=projects.sample_jsonsim \
-           --controller=signal.lowpass \
-           --scenario=cleanroom \
-           --batch-criteria max_speed.1.9.C3 \
+           --controller=filter.lowpass \
+           --scenario=steady \
+           --batch-criteria noise_level.0.8.C3 \
            --exp-overwrite
 
-      This runs 3 experiments varying agent max speed from 1–9. Each experiment
-      runs 4 independent simulations for 12 total. When complete,
+      This tests a filter which removes noise from a sensor. It runs 3
+      experiments, varying the noise from 0.0 to 0.8. Each experiment runs 4
+      independent simulations for 12 total. When complete,
       ``$HOME/research/exp`` contains all outputs and graphs.
 
    .. tab-item:: YAMLSim
@@ -265,15 +270,17 @@ sample project to ``$HOME/research``; adjust if needed.
            --expdef-template=$HOME/research/sierra-sample-project/exp/yamlsim/template.yaml \
            --n-runs=4 \
            --engine=plugins.yamlsim \
+           --yamlsim-path=$HOME/research/sierra-sample-project/plugins/yamlsim/yamlsim.py \
+           --expdef=expdef.yaml \
            --project=projects.sample_yamlsim \
-           --controller=default.default \
-           --scenario=scenario1 \
-           --batch-criteria noise_floor.1.9.C3 \
+           --controller=classifier.single \
+           --scenario=clear \
+           --batch-criteria noise_floor.0.8.C3 \
            --exp-overwrite
 
-      Identical to JSONSim above, but using a YAML template. Runs 3 experiments
-      (12 simulations total) varying noise floor from 1–9 (meaning project
-      dependent).
+      This tests a classifier for radio signals, and uses a YAML template. It
+      runs 3 experiments (12 simulations total), varying the noise floor from 0
+      to 8 dB.
 
 Next Steps
 ==========
@@ -281,6 +288,8 @@ Next Steps
 You have run a complete SIERRA pipeline from experiment generation through
 graph output. From here:
 
+- **Build a project yourself** — :ref:`tutorials/project/first-project` goes through
+  every file of a small project.
 - **Connect your own code** — follow :ref:`getting-started/setup` to create a
   project plugin and run SIERRA against your own simulator or algorithm.
 - **Understand what was generated** — read :ref:`concepts/run-time-tree` for a

@@ -10,17 +10,6 @@ new capabilities (beyond 2.0). For smaller, concrete tasks see the issue
 tracker.
 
 
-Documentation
-=============
-
-- **User guide** — Expand the pages on post-processing and product generation,
-  which are thin compared to the rest. Defining experiments and choosing a batch
-  criteria are only covered in :ref:`concepts`, and need a page from the point of
-  view of someone doing it.
-
-- **Project tutorials** — Organize the tutorials on generators and hooks around
-  what you want to achieve, instead of the features they describe.
-
 SIERRA 2.0
 ==========
 
@@ -34,24 +23,6 @@ You can combine any number of batch criteria to generate experiments, but
 stages {4,5} only support one or two. Being able to e.g., slice a 3D batch
 criteria along 2 dimensions to generate heatmaps would be an awesome upgrade.
 This will require changes to some of the stage 3 statistics code too.
-
-Stage 5 can already slice 2D batch criteria to 1D, but in a brittle way which
-needs to be reworked and tested.
-
-Stage {4,5}: New Tutorials
---------------------------
-
-The question *"How do I use SIERRA to generate what I actually care about?"* is
-not fully answered in the docs. What is missing:
-
-- Complete tutorials for writing ``--prod`` and ``--compare`` plugins, and hooks
-  for stages {4,5}. The current ones only show the skeleton.
-
-- A tutorial on configuring graphs as an end user. :ref:`plugins/prod/graphs`
-  describes all the options, but doesn't walk you through using them.
-
-- Worked examples showing the output for common research needs (paper figures,
-  comparison tables, videos).
 
 Beyond SIERRA 2.0
 =================

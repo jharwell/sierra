@@ -134,6 +134,7 @@ class IntraExpPreparer:
         opath_leaf: str,
         index: int,
         include_exp: tp.Optional[str],
+        exp_names: tp.Optional[list[str]] = None,
     ) -> None:
         """
         Take batch-level dataframes and create a new dataframe.
@@ -147,8 +148,10 @@ class IntraExpPreparer:
 
         - df[controller] columns as timeslices *across* columns (i.e., across
           experiments in the batch) in the source dataframe.
+
+        ``exp_names`` are the experiments to use. Defaults to all of them.
         """
-        self._collate(controller, opath_leaf, index, include_exp)
+        self._collate(controller, opath_leaf, index, include_exp, exp_names)
 
     def for_sc(
         self,
@@ -178,6 +181,7 @@ class IntraExpPreparer:
         opath_leaf: str,
         index: int,
         include_exp: tp.Optional[str],
+        exp_names: tp.Optional[list[str]] = None,
     ) -> None:
         """Collate one *thing* across all stats into comparison dataframes."""
         exts = {
@@ -188,7 +192,9 @@ class IntraExpPreparer:
         for v in exts.values():
             stat_ipath = pathlib.Path(self.ipath_stem, self.ipath_leaf + v)
             stat_opath = pathlib.Path(self.opath_stem, opath_leaf + v)
-            df = self._for_stat(stat_ipath, stat_opath, index, include_exp, column_key)
+            df = self._for_stat(
+                stat_ipath, stat_opath, index, include_exp, column_key, exp_names
+            )
 
             if df is not None:
                 storage.df_write(
@@ -204,6 +210,7 @@ class IntraExpPreparer:
         index: int,
         include_exp: tp.Optional[str],
         column_key: str,
+        exp_names: tp.Optional[list[str]] = None,
     ) -> tp.Optional[pl.DataFrame]:
         if not utils.path_exists(ipath):
             return None
@@ -212,6 +219,8 @@ class IntraExpPreparer:
             storage.df_read(opath, "storage.csv") if utils.path_exists(opath) else None
         )
         src_df = storage.df_read(ipath, "storage.csv")
+        if exp_names is not None:
+            src_df = src_df.select(exp_names)
 
         return _collate_row(
             cum_df,
@@ -219,7 +228,7 @@ class IntraExpPreparer:
             index,
             include_exp,
             column_key,
-            self.criteria.gen_exp_names(),
+            exp_names or self.criteria.gen_exp_names(),
         )
 
 

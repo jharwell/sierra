@@ -67,8 +67,8 @@ def graphs_backend(session):
     """Check backend selection with the prod.graphs plugin for all graph
     types (matplotlib .png + bokeh .html), across jsonsim and yamlsim."""
     spec = engines.BY_NAME["yamlsim"]
-    batch_root = _batch_root(session, spec, "noise_floor.1.9.C5", "scenario1")
-    _run_backends(session, spec, "noise_floor.1.9.C5")
+    batch_root = _batch_root(session, spec, spec.batch_criteria, spec.scenario)
+    _run_backends(session, spec, spec.batch_criteria)
     assert (
         batch_root / "graphs" / "inter-exp"
     ).is_dir(), f"Directory {batch_root}/graphs/inter-exp does not exist"

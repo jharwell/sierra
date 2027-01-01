@@ -1,116 +1,153 @@
+..
+   Copyright 2026 John Harwell, All rights reserved.
+
+   SPDX-License-Identifier:  MIT
+
 .. _tutorials/project/generators:
 
-=======================
-Generator Configuration
-=======================
+===============================
+Change the Input File With Code
+===============================
+
+SIERRA creates the input file of each run by changing the
+:ref:`--expdef-template<src/reference/cli:sierra---expdef-template>`. There are several
+places to define changes. Which one to use depends on what the change depends on:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 40 60
+
+   * - The change depends on...
+     - Define it in
+
+   * - ``--controller``, and only sets fixed values
+     - ``config/controllers.yaml``; see :ref:`tutorials/project/config/controllers`
+
+   * - ``--batch-criteria``
+     - ``variables/``; see :ref:`tutorials/project/new-bc`
+
+   * - ``--scenario``
+     - ``generators/scenario.py``; see `Change Something For Each Scenario`_
+
+   * - The run, such as a random seed or output path
+     - ``generators/experiment.py``; see `Change Something For Each Run`_
+
+   * - Nothing, i.e., it is always the same
+     - The template itself
+
+In code, changes are made by calling methods of the experiment definition: ``attr_change()``,
+``attr_add()``, ``element_change()``, ``element_add()``, and ``element_remove()``. See
+:class:`~sierra.core.experiment.definition.BaseExpDef` for all of them. How to write paths
+depends on the format of the template; see :ref:`plugins/expdef`.
 
 .. _tutorials/project/generators/scenario:
 
-Telling SIERRA About Scenario Details
-=====================================
+Change Something For Each Scenario
+==================================
 
-To enable SIERRA to generate experiment definitions based on the ``--scenario``
-you specify, create ``generators/scenario.py`` in your
-:ref:`--project<src/reference/cli:sierra---project>` directory.
+All projects need a ``generators/scenario.py`` which defines what ``--scenario`` means. This
+one is for scenarios which include the size of the arena, such as ``LowBlockCount.10x10x2``:
 
-Within this file, you must define the following functions:
+.. code-block:: python
+   :caption: generators/scenario.py
 
-.. tab-set::
+   import pathlib
+   import typing as tp
 
-   .. tab-item:: ``to_generator_name()``
-
-      Takes the ``--scenario`` argument and returns the string of the callable
-      function within ``scenario.py`` that SIERRA should use to generate
-      scenario definitions for your experiments:
-
-      .. code-block:: python
-
-         def to_generator_name(scenario_arg: str) -> str:
-             """
-             Given ``--scenario`` string, generate the name of the callable
-             generator in this file (``scenario.py``) to generate changes for
-             all experiments.
-             """
+   from sierra.core import types
+   from sierra.core.experiment import definition
+   from sierra.core.experiment import spec as expspec
+   from plugins.myengine.generators import engine
 
 
-      .. IMPORTANT:: This is the equivalent of the ``experiment.for_all_exp()``
-                     for :term:`Engines<Engine>`; :term:`Projects<Project>`
-                     don't define that hook directly (at least not that SIERRA
-                     uses). See :ref:`arch/adr/0022` for why.
+   def to_dict(scenario: str) -> dict[str, tp.Any]:
+       name, dims = scenario.split(".")
+       x, y, z = dims.split("x")
+       return {
+           "arena_x": int(x),
+           "arena_y": int(y),
+           "arena_z": int(z),
+           "scenario_tag": name,
+       }
 
 
+   def to_generator_name(scenario: str) -> str:
+       return {"LowBlockCount": "low_block_count"}[scenario.split(".")[0]]
 
-   .. tab-item:: ``to_dict()``
 
-      .. code-block:: python
+   def low_block_count(
+       spec: expspec.ExperimentSpec,
+       controller: str,
+       cmdopts: types.Cmdopts,
+       expdef_template_fpath: pathlib.Path,
+   ) -> definition.BaseExpDef:
+       exp_def = engine.for_all_exp(spec, controller, cmdopts, expdef_template_fpath)
+       exp_def.attr_change("$.blocks", "count", 10)
+       exp_def.attr_change("$.arena", "x", spec.arena_dim.xsize())
+       return exp_def
 
-         def to_dict(self, scenario_name: str) -> str:
-                 """
-                 Given a string (presumably a result of an earlier cmdline
-                 parse), parse it into a dictionary of components: arena_x,
-                 arena_y, arena_z, scenario_tag
+- ``to_dict()`` splits ``--scenario`` into its parts. If your scenarios don't have an arena,
+  return 0 for the sizes. If the size comes from the batch criteria instead, see
+  :ref:`tutorials/project/new-bc/arena-size`.
 
-                 which specify the X,Y,Z dimensions of the arena a unique
-                 tag/short scenario name unique among all scenarios for the
-                 project, which is used which creating the SIERRA runtime
-                 directory structure. If you aren't interested in setting the
-                 dimensions of the arena from the cmdline, return -1 for the
-                 X,Y,Z components.
-                 """
-                 ...
+- ``to_generator_name()`` returns the name of the function in this file to call.
+
+- The generator function makes the changes, and returns the result. It must call the engine's
+  ``for_all_exp()`` first, which reads the template. The parameters must have exactly these
+  names, because SIERRA passes some of them by keyword.
+
+The generator is called once for each *experiment*, not for each run. ``spec`` says which one
+it is; see :class:`~sierra.core.experiment.spec.ExperimentSpec`.
+
+.. IMPORTANT:: This is the equivalent of the ``experiment.for_all_exp()`` for
+               :term:`Engines<Engine>`; :term:`Projects<Project>` don't define that hook
+               directly (at least not that SIERRA uses). See :ref:`arch/adr/0022` for why.
 
 .. _tutorials/project/generators/exp:
 
-Generating Experiments
-======================
+Change Something For Each Run
+=============================
 
-In ``generators/experiment.py``, you may define the following functions:
+The most common reason to do this is the random seed. If your engine doesn't put it into the
+input file, and your project doesn't either, then all runs of an experiment are identical:
 
-.. tab-set::
+.. code-block:: python
+   :caption: generators/experiment.py
+
+   import pathlib
+
+   from sierra.core import types
+   from sierra.core.experiment import definition
+   from plugins.myengine.generators import engine
 
 
-   .. tab-item:: ``for_single_exp_run()``
+   def for_single_exp_run(
+       exp_def: definition.BaseExpDef,
+       run_num: int,
+       run_output_path: pathlib.Path,
+       launch_stem_path: pathlib.Path,
+       random_seed: int,
+       cmdopts: types.Cmdopts,
+   ) -> definition.BaseExpDef:
+       exp_def = engine.for_single_exp_run(
+           exp_def, run_num, run_output_path, launch_stem_path, random_seed, cmdopts
+       )
+       exp_def.attr_change("$", "seed", random_seed)
+       return exp_def
 
-      This function is optional. It is used to generate expdef changes for a
-      single :term:`Experimental Run` for your project. If you define it, you
-      *must* call the engine ``for_single_exp_run()`` otherwise none of the
-      engine-specific changes will be made, and your experiment might not run.
+The arguments are:
 
-      .. code-block:: python
+- ``exp_def``: The experiment definition, with all other changes already made.
 
-         import pathlib
+- ``run_num``: The number of the run in the experiment, starting at 0.
 
-         from sierra.core.experiment import definition
-         from sierra.core import types
+- ``run_output_path``: The directory for the output of this run.
 
-         def for_single_exp_run(
-           exp_def: definition.BaseExpDef,
-           run_num: int,
-           run_output_path: pathlib.Path,
-           launch_stem_path: pathlib.Path,
-           random_seed: int,
-           cmdopts: types.Cmdopts) -> definition.BaseExpDef:
-           """
-           Generate expdef changes unique to a experimental run within an
-           experiment for the current project.
+- ``launch_stem_path``: The path of the input file for this run, without its extension.
 
-           Return the updated experiment definition.
+- ``random_seed``: A different value for each run.
 
-           Arguments:
-               exp_def: The experiment definition after ``--engine`` changes
-                        common to all experiments have been made.
+- ``cmdopts``: All cmdline arguments, as a dictionary.
 
-               run_num: The run # in the experiment.
-
-               run_output_path: Path to run output directory within experiment
-                                root (i.e., a leaf).
-
-               launch_stem_path: Path to launch file in the input directory for
-                                 the experimental run, sans extension or other
-                                 modifications that the engine can impose.
-
-               random_seed: The random seed for the run.
-
-               cmdopts: Dictionary containing parsed cmdline options.
-           """
-           pass
+You *must* call the engine's ``for_single_exp_run()``, or none of its changes will be
+made. This file is optional; without it, only the engine's version is used.

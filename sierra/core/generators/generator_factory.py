@@ -88,7 +88,7 @@ class ControllerGenerator:
         module = pm.pipeline.get_plugin_module(self.cmdopts["engine"])
 
         if "__UUID__" in add.path:
-            prefix = module.robot_prefix_extract(self.main_config, self.cmdopts)
+            prefix = module.agent_prefix_extract(self.main_config, self.cmdopts)
             add.path = add.path.replace("__UUID__", f"{prefix}{robot_id}")
 
         return add

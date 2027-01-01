@@ -306,7 +306,7 @@ class TestMaterializeSources:
             ],
         }
         stem = intra._materialize_sources(
-            graph, tmp_path, "storage.csv", {"spread": "conf95", "center": "mean"}
+            graph, tmp_path, "storage.csv", {"spread": "2sd", "center": "mean"}
         )
         assert stem == "combined"
 
@@ -326,7 +326,7 @@ class TestMaterializeSources:
             ],
         }
         intra._materialize_sources(
-            graph, tmp_path, "storage.csv", {"spread": "conf95", "center": "mean"}
+            graph, tmp_path, "storage.csv", {"spread": "2sd", "center": "mean"}
         )
         # Both the mean and the stddev families are joined.
         assert (tmp_path / "j.mean").is_file()
@@ -349,7 +349,7 @@ class TestMaterializeSources:
             ],
         }
         intra._materialize_sources(
-            graph, tmp_path, "storage.csv", {"spread": "conf95", "center": "mean"}
+            graph, tmp_path, "storage.csv", {"spread": "2sd", "center": "mean"}
         )
         mean = pl.read_csv(tmp_path / "s.mean")
         stddev = pl.read_csv(tmp_path / "s.stddev")
@@ -369,7 +369,7 @@ class TestMaterializeSources:
             ],
         }
         intra._materialize_sources(
-            graph, tmp_path, "storage.csv", {"center": "mean", "spread": "conf95"}
+            graph, tmp_path, "storage.csv", {"center": "mean", "spread": "2sd"}
         )
         assert (tmp_path / "m.mean").is_file()
         # stddev family absent -> no derived stddev written.

@@ -201,7 +201,7 @@ def plot_stats(
     """
     Plot statistics for all lines on the graph.
     """
-    plot = _plot_conf95_stats(dataset, center, spread, stat_dfs, backend, vdim_color)
+    plot = _plot_band_stats(dataset, center, spread, stat_dfs, backend, vdim_color)
     plot *= _plot_bw_stats(dataset, center, spread, stat_dfs, backend, vdim_color)
     plot *= _plot_iqr_stats(dataset, center, spread, stat_dfs, backend, vdim_color)
 
@@ -233,7 +233,7 @@ def build_color_map(
     return {name: label_to_color[label] for name, label in name_to_label.items()}
 
 
-def _plot_conf95_stats(
+def _plot_band_stats(
     dataset: hv.Dataset,
     center: str,
     spread: str,
@@ -241,36 +241,33 @@ def _plot_conf95_stats(
     backend: str,
     vdim_color: dict[str, str],
 ) -> hv.NdOverlay:
-    if center != "mean" or spread != "conf95":
+    """Symmetric band around the mean of each line."""
+    # Which statistic to use, and how many of them to go to either side
+    bands = {"2sd": ("stddev", 2), "conf95": ("ci95", 1)}
+    if center != "mean" or spread not in bands:
         return hv.Overlay()
 
-    if not all(k in stat_dfs for k in config.STATS["mean"].spreads["conf95"].exts):
+    stat, scale = bands[spread]
+    if stat not in stat_dfs:
         _logger.warning(
-            (
-                "Cannot plot 95%% confidence intervals: missing some "
-                "statistics %s vs %s"
-            ),
-            stat_dfs.keys(),
-            config.STATS["mean"].spreads["conf95"].exts,
+            "Cannot plot --spread=%s: missing some statistics %s vs %s",
+            spread,
+            list(stat_dfs),
+            config.STATS["mean"].spreads[spread].exts,
         )
         return hv.Overlay()
 
-    # Build stddev columns
-    stddev_cols = {}
+    # Add columns with the edges of each band to the dataset
     for c in dataset.vdims:
-        stddev_vals = stat_dfs["stddev"][c.name].abs().to_numpy()
-        stddev_cols[f"{c}_stddev_l"] = dataset.data[c.name] - 2 * stddev_vals
-        stddev_cols[f"{c}_stddev_u"] = dataset.data[c.name] + 2 * stddev_vals
-
-    # Add stddev columns to dataset
-    for col_name, col_data in stddev_cols.items():
-        dataset.data[col_name] = col_data
+        half = scale * stat_dfs[stat][c.name].abs().to_numpy()
+        dataset.data[f"{c}_{stat}_l"] = dataset.data[c.name] - half
+        dataset.data[f"{c}_{stat}_u"] = dataset.data[c.name] + half
 
     fill_key = "facecolor" if backend == "matplotlib" else "fill_color"
     return hv.Overlay(
         [
             hv.Area(
-                dataset, vdims=[f"{vdim.name}_stddev_l", f"{vdim.name}_stddev_u"]
+                dataset, vdims=[f"{vdim.name}_{stat}_l", f"{vdim.name}_{stat}_u"]
             ).opts(alpha=0.5, **{fill_key: vdim_color[vdim.name]})
             for vdim in dataset.vdims
         ]

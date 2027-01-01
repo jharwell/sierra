@@ -57,7 +57,7 @@ def _run_full(session, spec, center, spread, *stages):
 @env.session_setup
 @env.session_teardown
 def regression_shape_stage3(session, engine):
-    center, spread = "mean", "conf95"
+    center, spread = "mean", "2sd"
     batch_root = _run_full(session, engine, center, spread)
     verify.verify_stage(engine, 3, batch_root, max_tier=2, center=center, spread=spread)
 
@@ -82,8 +82,8 @@ def regression_shape_stage4(session, engine):
 @nox.session(python=env.VERSIONS, tags=["regression", "value"])
 @nox.parametrize(
     "stats",
-    [("mean", "conf95"), ("mean", "bw"), ("median", "iqr")],
-    ids=["mean-conf95", "mean-bw", "median-iqr"],
+    [("mean", "2sd"), ("mean", "conf95"), ("mean", "bw"), ("median", "iqr")],
+    ids=["mean-2sd", "mean-conf95", "mean-bw", "median-iqr"],
 )
 @env.session_setup
 @env.session_teardown

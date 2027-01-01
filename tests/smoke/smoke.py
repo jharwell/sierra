@@ -311,10 +311,10 @@ def plugin_argos_cmdline(session):
 def plugin_yamlsim_imagize(session):
     """Imagize (yamlsim): graphml renders produce images and a video."""
     spec = engines.YAMLSIM
-    batch_root = _batch_root(session, spec, bc="noise_floor.1.3.C3")
+    batch_root = _batch_root(session, spec, bc="noise_floor.0.8.C3")
     cmd = (
         SierraCommand.from_base(session.env[spec.base_cmd_env].split())
-        .set("--batch-criteria", "noise_floor.1.3.C3")
+        .set("--batch-criteria", "noise_floor.0.8.C3")
         .set("--proc", "proc.imagize")
         .set("--prod", "prod.render")
         .set("--imagize-no-stats")
@@ -491,7 +491,7 @@ def core_stage5_bivar(session, engine):
         .set_multi("--batch-criteria", bc.split())
         .set("--compare", "compare.graphs")
         .set("--across", "controllers")
-        .set("--spread", "conf95")
+        .set("--spread", "2sd")
         .set("--things", ",".join(controllers))
         .pipeline(5)
     )

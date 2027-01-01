@@ -36,4 +36,5 @@ Consequences
 ============
 
 To compare batches with two criteria, you choose which one goes on the X axis,
-with ``primary_axis`` in ``graphs.yaml``.
+with ``primary_axis`` in ``graphs.yaml``. You get one graph for each value of the
+other one.

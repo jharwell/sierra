@@ -14,6 +14,7 @@ User Guide
    :maxdepth: 1
 
    project-structure
+   defining-experiments
    experiment-templates
    running-experiments
    postprocessing

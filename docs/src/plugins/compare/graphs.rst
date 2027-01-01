@@ -59,7 +59,7 @@ Cmdline Interface
 Model Overlay
 -------------
 
-If models were run during stage 4 (i.e., the ``proc.modelrunner``
+If models were run during stage 3 (i.e., the ``proc.modelrunner``
 processor was included in ``--proc``), and an inter-experiment model targets the
 same ``src`` as a comparison graph, then the model's predictions are
 collated alongside the empirical data and **overlaid on the comparison graph**
@@ -68,7 +68,7 @@ and inter-scenario comparison, and for univariate batch criteria.
 
 The collated predictions and their legends are written to the ``-cc-models`` /
 ``-sc-models`` directory (see the trees below). No extra configuration is
-required beyond having run the models in stage 4: the overlay is keyed off the
+required beyond having run the models in stage 3: the overlay is keyed off the
 comparison graph's ``src``, so a model whose target matches that path is
 picked up automatically. If no matching model output exists, the comparison
 graph is generated normally without an overlay.
@@ -100,9 +100,10 @@ Inter-Controller Comparison
 ===========================
 
 Inter-controller comparison compares the results of multiple controllers on the
-same ``--scenario``.  Any collated CSV/graph can be used as a comparison graph!
-This includes any additional CSVs that a project creates on its own/by extending
-SIERRA via hooks.
+same ``--scenario``. If any of the controllers have been run in more than one
+scenario under ``--sierra-root``, you must pass ``--scenario`` to say which one to
+use. Any collated CSV/graph can be used as a comparison graph! This includes any
+additional CSVs that a project creates on its own/by extending SIERRA via hooks.
 
 When active, this comparison type will create the following directory tree. For
 the purposes of explanation, I will use the following partial SIERRA option sets
@@ -110,6 +111,7 @@ to explain the additions to the experiment tree for stage 5::
 
   --pipeline 5 \
   --across=controllers \
+  --scenario=RN.16x16x2 \
   --batch-criteria population_size.Log8 \
   --things=d0.CRW,d0.DPO \
   --sierra-root=$HOME/exp
@@ -125,12 +127,11 @@ it runs::
      |-- d0.CRW+d0.DPO-cc-models/
 
 ``d0.CRW+d0.DPO-cc-graphs/`` is the directory holding the comparison graphs for
-each scenario for which ``d0.CRW`` and ``d0.DPO`` were run (scenarios are
-computed by examining the directory tree for stages 1-4). Controller names are
+``d0.CRW`` and ``d0.DPO`` in the selected scenario. Controller names are
 arbitrary for the purposes of stage 5 and entirely depend on the
 project). ``d0.CRW+d0.DPO-cc-csvs/`` are the files used to create the graphs.
 ``d0.CRW+d0.DPO-cc-models/`` holds collated model predictions, and is populated
-only when stage-4 inter-experiment models were run for the compared
+only when stage-3 inter-experiment models were run for the compared
 measures. When present, these predictions are also **overlaid** on the
 corresponding comparison graphs (see `Model Overlay`_).
 
@@ -199,7 +200,7 @@ run on the scenarios ``RN.16x16x2`` and ``PL.16x16x2`` (scenario names are
 arbitrary for the purposes of stage 5 and entirely depend on the
 project). ``RN.16x16x2+PL.16x16x2-sc-csvs/`` are the :term:`Inter-Batch Data`
 files used to create the graphs. ``RN.16x16x2+PL.16x16x2-sc-models/`` holds
-collated model predictions, and is populated only when stage-4 inter-experiment
+collated model predictions, and is populated only when stage-3 inter-experiment
 models were run for the compared measures. When present, these predictions are
 also **overlaid** on the corresponding comparison graphs (see `Model
 Overlay`_).

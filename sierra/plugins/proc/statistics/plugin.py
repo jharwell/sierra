@@ -16,7 +16,6 @@ import typing as tp
 
 # 3rd party packages
 import polars as pl
-import yaml
 
 # Project packages
 import sierra.core.variables.batch_criteria as bc
@@ -50,12 +49,16 @@ class DataGatherer(gather.BaseGatherer):
     ) -> None:
         super().__init__(main_config, gather_opts, processq)
         self.logger = logging.getLogger(__name__)
-        config_path = pathlib.Path(
-            str(gather_opts["project_config_root"])
-        ) / pathlib.Path(config.PROJECT_YAML.graphs)
-        if utils.path_exists(config_path):
+        # Projects can override how configuration is loaded, so this must be done
+        # in the same way as when generating graphs. Otherwise graphs only
+        # defined via a hook wouldn't have any data.
+        loader = pm.module_load_tiered(
+            project=str(gather_opts["project"]), path="pipeline.yaml"
+        )
+        graphs_config = loader.load_config(gather_opts, config.PROJECT_YAML.graphs)
+        if graphs_config is not None:
             _logger.debug("Filtering gathered data by graph generation targets")
-            self.config = yaml.load(utils.utf8open(config_path), yaml.FullLoader)
+            self.config = graphs_config
         else:
             _logger.debug(
                 "%s does not exist for project: not filtering gathered data",
@@ -205,6 +208,7 @@ def proc_batch_exp(
         "center": cmdopts["center"],
         "processing_mem_limit": cmdopts["processing_mem_limit"],
         "storage": cmdopts["storage"],
+        "project": cmdopts["project"],
         "project_config_root": cmdopts["project_config_root"],
     }
 
@@ -404,18 +408,23 @@ def _proc_single_exp(
 
     utils.dir_create_checked(exp_stat_root, exist_ok=True)
 
+    # The spread kernels also calculate the center, but only for numeric columns.
+    # Run the center kernels last so that theirs is kept, as graphs of e.g.,
+    # classification results need the text columns.
     dfs = {}
     if stat_opts["center"] == "mean":
-        dfs.update(kernels.mean(by_row_index, csv_concat))
+        if stat_opts["spread"] == "2sd":
+            dfs.update(kernels.stddev(by_row_index, csv_concat))
         if stat_opts["spread"] == "conf95":
             dfs.update(kernels.conf95(by_row_index, csv_concat))
         if stat_opts["spread"] == "bw":
             dfs.update(kernels.bw(by_row_index, csv_concat))
+        dfs.update(kernels.mean(by_row_index, csv_concat))
 
     elif stat_opts["center"] == "median":
-        dfs.update(kernels.median(by_row_index, csv_concat))
         if stat_opts["spread"] == "iqr":
             dfs.update(kernels.iqr(by_row_index, csv_concat))
+        dfs.update(kernels.median(by_row_index, csv_concat))
 
     for ext, df in dfs.items():
         opath = exp_stat_root / spec.gather.primary_stem_path

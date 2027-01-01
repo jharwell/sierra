@@ -26,12 +26,12 @@ _JSONSIM = engines.BY_NAME["jsonsim"]
 #: hand-rolled loop. Each measure yields a ``.model`` and a matching ``.legend``.
 _MODEL_MANIFEST = StageManifest(
     per_exp=(
-        ExpectedOutput("models/c1-exp{i}/signal-trace.model"),
-        ExpectedOutput("models/c1-exp{i}/signal-trace.legend"),
+        ExpectedOutput("models/c1-exp{i}/tracking.model"),
+        ExpectedOutput("models/c1-exp{i}/tracking.legend"),
     ),
     inter_exp=(
-        ExpectedOutput("models/inter-exp/signal-summary.model"),
-        ExpectedOutput("models/inter-exp/signal-summary.legend"),
+        ExpectedOutput("models/inter-exp/final-error.model"),
+        ExpectedOutput("models/inter-exp/final-error.legend"),
     ),
 )
 

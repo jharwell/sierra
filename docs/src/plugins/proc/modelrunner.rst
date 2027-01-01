@@ -15,52 +15,27 @@ inter-experiment. Intra-experiment models run in the context of a single
 :term:`Experiment`, and can "target" any number of
 :func:`~sierra.core.graphs.stacked_line` graphs for inclusion. If included,
 model results are plotted using dashed lines to distinguish them from empirical
-data. Some examples from :xref:`the sample project <SIERRA_SAMPLE_PROJECT>`:
+data. For example, from :xref:`the sample project <SIERRA_SAMPLE_PROJECT>`:
 
-.. tab-set::
+.. figure:: /src/tutorials/project/figures/graphs-tracking.png
+   :width: 50%
 
-   .. tab-item:: Gaussian
-
-      .. figure:: figures/modelrunner-jsonsim-intra-gaussian.png
-         :width: 50%
-
-         The noisy model is :math:`Normal(\mu=0,\theta=0.1)`. Data is
-         :math:`Normal(\mu=0, \theta=0.5)`.
-
-   .. tab-item:: Binomial
-
-      .. figure:: figures/modelrunner-jsonsim-intra-binomial.png
-         :width: 50%
-
-         The same model, targeting binomially distributed data by changing YAML
-         config. Binomial data is :math:`Binomial(n=50,p=0.3)`.
-
+   The model predicts what a filter does to a signal without noise.
 
 Inter-experiment models, on the other hand run in the context of the
 :term:`Batch Experiment`, and (generally) are built from the outputs of their
 intra-experiment counterparts, and *don't* actually compute anything. Likewise,
 they can "target" any number of :func:`~sierra.core.graphs.summary_line` graphs
 for inclusion. If included, model results are plotted using dashed lines to
-distinguish them from empirical data. Some examples from :xref:`the sample
-project <SIERRA_SAMPLE_PROJECT>`:
+distinguish them from empirical data. For example, from :xref:`the sample project
+<SIERRA_SAMPLE_PROJECT>`:
 
-.. tab-set::
+.. figure:: /src/tutorials/project/figures/graphs-final-error.png
+   :width: 50%
 
-   .. tab-item:: Gaussian
+   The model predicts the error of the filter in each experiment.
 
-      .. figure:: figures/modelrunner-jsonsim-inter-gaussian.png
-         :width: 50%
-
-         The  model is :math:`Normal(\mu=0,\theta=0.01)`. Data is
-         :math:`Normal(\mu=0, \theta=0.5)`.
-
-   .. tab-item:: Binomial
-
-      .. figure:: figures/modelrunner-jsonsim-inter-binomial.png
-         :width: 50%
-
-         The same model, targeting binomially distributed data by changing YAML
-         config. Binomial data is :math:`Binomial(n=50,p=0.3)`.
+For how to write these models, see :ref:`tutorials/project/models`.
 
 Models can take any number of input (including 0) :term:`Collated Output Data`
 files. See :ref:`plugins/proc/collate` for why you cannot in general use
@@ -114,7 +89,7 @@ maximum flexibility in many different use cases:
 
 #. The model's enclosing directory has to be on :envvar:`SIERRA_PLUGIN_PATH`.
 
-#. The path of the model, specified relative to the ``__init___.py`` in it's
+#. The path of the model, specified relative to the ``__init__.py`` in its
    package directory, must be returned by ``sierra_models()``, as described in
    the plugin schema. For example, if you have the following::
 
@@ -132,7 +107,7 @@ maximum flexibility in many different use cases:
 
 #. The ``proc.modelrunner`` plugin is active when stage 3 is executed.
 
-#. The appropriate ``should_run()`` callback in the relevant model interaface
+#. The appropriate ``should_run()`` callback in the relevant model interface
    returns ``True``. This final gate is to allow additional selection of model
    execution based on current :term:`Batch Criteria`, so projects can define and
    leave models enabled which are only valid for certain types of experiments.

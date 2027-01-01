@@ -172,11 +172,12 @@ Cmdline Interface
    :func: sphinx_cmdline_multistage
    :prog: sierra
 
-nConfiguration
+Configuration
 =============
 
 This plugin is mostly configured via a ``graphs.yaml`` in the :term:`Project`
-config root. The file is structured as follows:
+config root. This section is a reference; for how to use it, see
+:ref:`tutorials/project/graphs`. The file is structured as follows:
 
 .. versionchanged:: 1.5.12
                The ``src_stem`` and ``dest_stem`` keys were renamed to ``src``
@@ -255,8 +256,9 @@ in the per-type configuration below.
    * - ``type``
      - Yes
      - Which kind of graph to generate. Must be one of ``stacked_line``,
-       ``summary_line``, ``heatmap``, ``confusion_matrix``, ``histogram``, or
-       ``network``, and selects which of the per-type key sets below applies.
+       ``summary_line``, ``heatmap``, ``confusion_matrix``, ``histogram``,
+       ``scatterplot``, ``network``, ``tsne``, ``roc``, or ``risk_coverage``, and
+       selects which of the per-type key sets below applies.
 
    * - ``title``
      - No
@@ -564,8 +566,8 @@ and ``.yaml`` configuration capabilities we can generate graphs easily with
 
 
 
-If we then want to plot 95% confidence intervals by doing
-:ref:`--spread=conf95<src/plugins/proc/statistics:sierra---spread`:
+If we then want to plot two standard deviations around the mean by doing
+:ref:`--spread=2sd<src/plugins/proc/statistics:sierra---spread>`:
 
 .. tab-set::
 
@@ -575,24 +577,24 @@ If we then want to plot 95% confidence intervals by doing
          :header-rows: 0
          :widths: 50 50
 
-         * - .. figure:: figures/graphs/argos/intra-conf95/SLN-food-counts.png
+         * - .. figure:: figures/graphs/argos/intra-2sd/SLN-food-counts.png
 
-           - .. figure:: figures/graphs/argos/intra-conf95/SLN-robot-counts.png
+           - .. figure:: figures/graphs/argos/intra-2sd/SLN-robot-counts.png
 
-         * - .. figure:: figures/graphs/argos/intra-conf95/SLN-swarm-energy.png
+         * - .. figure:: figures/graphs/argos/intra-2sd/SLN-swarm-energy.png
 
            -
 
    .. tab-item:: bokeh
 
        .. raw:: html
-          :file: figures/graphs/argos/intra-conf95/SLN-food-counts.html
+          :file: figures/graphs/argos/intra-2sd/SLN-food-counts.html
 
        .. raw:: html
-          :file: figures/graphs/argos/intra-conf95/SLN-robot-counts.html
+          :file: figures/graphs/argos/intra-2sd/SLN-robot-counts.html
 
        .. raw:: html
-          :file: figures/graphs/argos/intra-conf95/SLN-swarm-energy.html
+          :file: figures/graphs/argos/intra-2sd/SLN-swarm-energy.html
 
 Same idea for box-and-whisker plots via
 :ref:`--spread=bw<src/plugins/proc/statistics:sierra---spread` (not shown). Now
@@ -661,52 +663,45 @@ graphs for multiple batch experiments can be combined in stage 5. See
 Confusion Matrix Examples
 =========================
 
-For these examples, we will use the following SIERRA cmd and YAML configuration
-from the :xref:`YAMLSIM sample project <SIERRA_SAMPLE_PROJECT>`
+If your output contains the true and predicted class of each datapoint, a confusion
+matrix shows which classes get mixed up. This is for a single experiment.
+
+Using the :xref:`YAMLSIM sample project <SIERRA_SAMPLE_PROJECT>`:
 
 .. tab-set::
 
    .. tab-item:: SIERRA cmd
 
-      ::
+      .. code-block:: bash
 
          sierra \
             --sierra-root=~/test \
-            --controller=default.default \
             --engine=plugins.yamlsim \
-            --project=projects.sample_yamlsim \
-            --n-runs=4 \
-            --expdef-template=~/git/sierra-sample-project/exp/yamlsim/template.yaml \
-            --scenario=scenario1 \
-            --expdef=expdef.yaml \
             --yamlsim-path=~/git/sierra-sample-project/plugins/yamlsim/yamlsim.py \
-            --proc proc.statistics proc.collate \
-            --controller=default.default \
-            --batch-criteria noise_floor.1.9.C5 \
-            --pipeline 1 2 3 4
+            --project=projects.sample_yamlsim \
+            --expdef=expdef.yaml \
+            --expdef-template=~/git/sierra-sample-project/exp/yamlsim/template.yaml \
+            --n-runs=4 \
+            --controller=classifier.single \
+            --scenario=clear \
+            --batch-criteria noise_floor.0.8.C5
 
    .. tab-item:: YAML config
 
       .. code-block:: YAML
 
          intra-exp:
-           CM_default:
-             - src: confusion-matrix
-               dest: confusion-matrix
-               type: "confusion_matrix"
-               title: "I'm A Little Confused"
-               truthcol: Actual_Class
-               predcol: Predicted_Class
+           CM_modulation:
+             - src: bursts
+               dest: confusion
+               type: confusion_matrix
+               truthcol: modulation
+               predcol: predicted
+               title: True vs. predicted modulation
+               xlabels_rotate: true
 
-Intra-Experiment
-----------------
-
-In addition to time-series based outputs, projects can also output
-classification data in terms of predicted vs actual labels. These can be
-combined into confusion matrices within each experiment to give a nice summary
-of performance. Using the above command and ``.yaml`` configuration capabilities
-we can generate graphs easily with ``--graphs-backend=matplotlib``, OR
-interactive widgets with ``--graphs-backend=bokeh``:
+With ``--graphs-backend=matplotlib`` (static images) and ``--graphs-backend=bokeh``
+(interactive widgets), respectively:
 
 .. tab-set::
 
@@ -714,63 +709,165 @@ interactive widgets with ``--graphs-backend=bokeh``:
 
       .. list-table::
          :header-rows: 0
+         :widths: 50 50
 
-         * - .. figure:: figures/graphs/yamlsim/intra/CM-confusion-matrix.png
+         * - .. figure:: figures/graphs/yamlsim/intra/CM-confusion.png
 
+                ``16QAM`` and ``64QAM`` are often confused, as are ``QPSK`` and ``8PSK``.
+
+           -
 
    .. tab-item:: bokeh
 
       .. raw:: html
-         :file: figures/graphs/yamlsim/intra/CM-confusion-matrix.html
+         :file: figures/graphs/yamlsim/intra/CM-confusion.html
+
+
+ROC and Risk-Coverage Examples
+==============================
+
+Also for classifiers, but these additionally need its confidence. ROC curves show how
+well each class can be separated from all others. A risk-coverage curve shows how many
+mistakes remain if the least confident predictions are thrown away.
+
+Using the :xref:`YAMLSIM sample project <SIERRA_SAMPLE_PROJECT>`:
+
+.. tab-set::
+
+   .. tab-item:: SIERRA cmd
+
+      .. code-block:: bash
+
+         sierra \
+            --sierra-root=~/test \
+            --engine=plugins.yamlsim \
+            --yamlsim-path=~/git/sierra-sample-project/plugins/yamlsim/yamlsim.py \
+            --project=projects.sample_yamlsim \
+            --expdef=expdef.yaml \
+            --expdef-template=~/git/sierra-sample-project/exp/yamlsim/template.yaml \
+            --n-runs=4 \
+            --controller=classifier.single \
+            --scenario=clear \
+            --batch-criteria noise_floor.0.8.C5
+
+   .. tab-item:: YAML config
+
+      .. code-block:: YAML
+
+         intra-exp:
+           ROC_modulation:
+             - src: bursts
+               dest: roc
+               type: roc
+               truthcol: modulation
+               scorecols:
+                 BPSK: score_0
+                 QPSK: score_1
+                 8PSK: score_2
+                 16QAM: score_3
+                 64QAM: score_4
+                 GFSK: score_5
+                 FM: score_6
+                 AM-DSB: score_7
+               show_diagonal: true
+
+           RC_modulation:
+             - src: bursts
+               dest: risk-coverage
+               type: risk_coverage
+               truthcol: modulation
+               predcol: predicted
+               confcol: confidence
+               show_oracle: true
+               show_baseline: true
+
+With ``--graphs-backend=matplotlib`` (static images) and ``--graphs-backend=bokeh``
+(interactive widgets), respectively:
+
+.. tab-set::
+
+   .. tab-item:: matplotlib
+
+      .. list-table::
+         :header-rows: 0
+         :widths: 50 50
+
+         * - .. figure:: figures/graphs/yamlsim/intra/ROC-roc.png
+
+                ROC curve for each class.
+
+           - .. figure:: figures/graphs/yamlsim/intra/RC-risk-coverage.png
+
+                The closer to the oracle, the better the confidence predicts mistakes.
+
+   .. tab-item:: bokeh
+
+      .. raw:: html
+         :file: figures/graphs/yamlsim/intra/ROC-roc.html
+
+      .. raw:: html
+         :file: figures/graphs/yamlsim/intra/RC-risk-coverage.html
+
 
 Histogram Examples
 ==================
 
-For these examples, we will use the following SIERRA cmd and YAML configuration
-from the :xref:`YAMLSIM sample project <SIERRA_SAMPLE_PROJECT>`
+Histograms of one or more columns. Within an experiment, each column is a histogram;
+across experiments, each *experiment* is. ``kind`` selects how to draw them on one
+graph.
+
+Using the :xref:`YAMLSIM sample project <SIERRA_SAMPLE_PROJECT>`:
 
 .. tab-set::
 
    .. tab-item:: SIERRA cmd
 
-      ::
+      .. code-block:: bash
 
          sierra \
             --sierra-root=~/test \
-            --controller=default.default \
             --engine=plugins.yamlsim \
-            --project=projects.sample_yamlsim \
-            --n-runs=4 \
-            --expdef-template=~/git/sierra-sample-project/exp/yamlsim/template.yaml \
-            --scenario=scenario1 \
-            --expdef=expdef.yaml \
             --yamlsim-path=~/git/sierra-sample-project/plugins/yamlsim/yamlsim.py \
-            --proc proc.statistics proc.collate \
-            --controller=default.default \
-            --batch-criteria noise_floor.1.9.C5 \
-            --pipeline 1 2 3 4
+            --project=projects.sample_yamlsim \
+            --expdef=expdef.yaml \
+            --expdef-template=~/git/sierra-sample-project/exp/yamlsim/template.yaml \
+            --n-runs=4 \
+            --controller=classifier.single \
+            --scenario=clear \
+            --batch-criteria noise_floor.0.8.C5
 
    .. tab-item:: YAML config
 
       .. code-block:: YAML
 
-         intra-exp:
-           HG_default:
-             - src: entropy-data
-               dest: entropy-data
-               type: "histogram"
-               kind: "overlay"
-               title: "Entropy comparison"
-               cols:
-                 - entropy0
-                 - entropy1
-                 - entropy2
-               bins: 50
+         inter-exp:
+           HG_confidence:
+             - src: bursts
+               dest: confidence-overlay
+               type: histogram
+               cols: [confidence]
+               kind: overlay
+               title: Classifier confidence
+               xlabel: Confidence
 
-Using the above command and ``.yaml`` configuration capabilities we can generate
-graphs easily with ``--graphs-backend=matplotlib``, OR interactive widgets with
-``--graphs-backend=bokeh``. Different kinds of histograms can be generated with
-the ``kind`` option.
+             - src: bursts
+               dest: confidence-steps
+               type: histogram
+               cols: [confidence]
+               kind: steps
+               title: Classifier confidence
+               xlabel: Confidence
+
+             - src: bursts
+               dest: confidence-facet
+               type: histogram
+               cols: [confidence]
+               kind: facet
+               title: Classifier confidence
+               xlabel: Confidence
+
+With ``--graphs-backend=matplotlib`` (static images) and ``--graphs-backend=bokeh``
+(interactive widgets), respectively:
 
 .. tab-set::
 
@@ -778,83 +875,92 @@ the ``kind`` option.
 
       .. list-table::
          :header-rows: 0
+         :widths: 50 50
 
-         * - .. figure:: figures/graphs/yamlsim/intra/HG-random-noise-overlay.png
+         * - .. figure:: figures/graphs/yamlsim/intra/HG-confidence-overlay.png
 
-             Histogram from one experiment.
+                One experiment.
 
-         * - .. figure:: figures/graphs/yamlsim/inter/HG-random-noise-col1-overlay.png
+           - .. figure:: figures/graphs/yamlsim/inter/HG-confidence-overlay.png
 
-             Overlay histogram across all experiments.
+                All experiments, with ``kind: overlay``.
 
-         * - .. figure:: figures/graphs/yamlsim/inter/HG-random-noise-col1-steps.png
+         * - .. figure:: figures/graphs/yamlsim/inter/HG-confidence-steps.png
 
-             Step histogram across all experiments.
+                All experiments, with ``kind: steps``.
 
-         * - .. figure:: figures/graphs/yamlsim/inter/HG-random-noise-col1-facet.png
+           - .. figure:: figures/graphs/yamlsim/inter/HG-confidence-facet.png
 
-             Facet histogram across all experiments.
+                All experiments, with ``kind: facet``.
 
    .. tab-item:: bokeh
 
       .. raw:: html
-         :file: figures/graphs/yamlsim/intra/HG-random-noise-overlay.html
+         :file: figures/graphs/yamlsim/intra/HG-confidence-overlay.html
 
       .. raw:: html
-         :file: figures/graphs/yamlsim/inter/HG-random-noise-col1-overlay.html
+         :file: figures/graphs/yamlsim/inter/HG-confidence-overlay.html
 
       .. raw:: html
-         :file: figures/graphs/yamlsim/inter/HG-random-noise-col1-steps.html
+         :file: figures/graphs/yamlsim/inter/HG-confidence-steps.html
 
       .. raw:: html
-         :file: figures/graphs/yamlsim/inter/HG-random-noise-col1-facet.html
+         :file: figures/graphs/yamlsim/inter/HG-confidence-facet.html
+
 
 Scatterplot Examples
 ====================
-For these examples, we will use the following SIERRA cmd and YAML configuration
-from the :xref:`JSONSIM sample project <SIERRA_SAMPLE_PROJECT>`.
+
+A scatterplot of two columns, optionally with a line of best fit.
+
+Using the :xref:`JSONSIM sample project <SIERRA_SAMPLE_PROJECT>`:
 
 .. tab-set::
 
    .. tab-item:: SIERRA cmd
 
-      ::
+      .. code-block:: bash
 
          sierra \
             --sierra-root=~/test \
-            --controller=default.default \
             --engine=plugins.jsonsim \
-            --project=projects.sample_jsonsim \
-            --n-runs=4 \
-            --expdef-template=~/git/sierra-sample-project/exp/jsonsim/template.json \
-            --scenario=scenario1 \
-            --expdef=expdef.json \
             --jsonsim-path=~/git/sierra-sample-project/plugins/jsonsim/jsonsim.py \
-            --proc proc.statistics proc.collate \
-            --controller=default.default \
-            --batch-criteria max_speed.1.9.C5 \
-            --pipeline 1 2 3 4
+            --project=projects.sample_jsonsim \
+            --expdef=expdef.json \
+            --expdef-template=~/git/sierra-sample-project/exp/jsonsim/template.json \
+            --n-runs=4 \
+            --controller=filter.lowpass \
+            --scenario=moving \
+            --batch-criteria noise_level.0.8.C5
 
    .. tab-item:: YAML config
 
       .. code-block:: YAML
 
          intra-exp:
-           SP_default:
-             - src: subdir3/output1D
-               dest: noise-vs-noise-fit
-               type: "scatterplot"
-               title: "Batch Accuracy vs V-Score"
-               xcol: batch_accuracy_percent
-               ycol: batch_vscore
-               xlabel: "Batch Accuracy Percent"
-               ylabel: "Batch V-Score"
+           SP_sensors:
+             - src: tracking
+               dest: sensor-vs-signal
+               type: scatterplot
+               xcol: truth
+               ycol: measured
+               title: Sensor vs. signal
+               xlabel: Signal
+               ylabel: Sensor
                show_best_fit: true
-               best_fit_kind: "linear"
+         inter-exp:
+           SP_sensors:
+             - src: tracking
+               dest: sensor-vs-signal
+               type: scatterplot
+               xcol: truth
+               ycol: measured
+               title: Sensor vs. signal
+               xlabel: Signal
+               ylabel: Sensor
 
-A scatterplot of two columns from a single experiment's data, optionally with a
-line of best fit. Generate static images with ``--graphs-backend=matplotlib`` or
-interactive widgets with ``--graphs-backend=bokeh``:
+With ``--graphs-backend=matplotlib`` (static images) and ``--graphs-backend=bokeh``
+(interactive widgets), respectively:
 
 .. tab-set::
 
@@ -864,68 +970,66 @@ interactive widgets with ``--graphs-backend=bokeh``:
          :header-rows: 0
          :widths: 50 50
 
-         * - .. figure:: figures/graphs/jsonsim/intra/SP-noise-vs-noise.png
+         * - .. figure:: figures/graphs/jsonsim/intra/SP-sensor-vs-signal.png
 
-           - .. figure:: figures/graphs/jsonsim/intra/SP-noise-vs-noise-fit.png
+                One experiment, with ``show_best_fit: true``.
+
+           - .. figure:: figures/graphs/jsonsim/inter/SP-sensor-vs-signal.png
+
+                All experiments.
 
    .. tab-item:: bokeh
 
       .. raw:: html
-         :file: figures/graphs/jsonsim/intra/SP-noise-vs-noise.html
+         :file: figures/graphs/jsonsim/intra/SP-sensor-vs-signal.html
 
       .. raw:: html
-         :file: figures/graphs/jsonsim/intra/SP-noise-vs-noise-fit.html
+         :file: figures/graphs/jsonsim/inter/SP-sensor-vs-signal.html
 
-t-SNE Plot Examples
-====================
 
-For these examples, we will use the following SIERRA cmd and YAML configuration
-from the :xref:`YAMLSIM sample project <SIERRA_SAMPLE_PROJECT>`
+Heatmap Examples
+================
+
+Within an experiment, a heatmap shows data with ``x``, ``y`` and ``z`` columns. For
+heatmaps across experiments with two batch criteria, see
+:ref:`tutorials/project/graphs`.
+
+Using the :xref:`JSONSIM sample project <SIERRA_SAMPLE_PROJECT>`:
 
 .. tab-set::
 
    .. tab-item:: SIERRA cmd
 
-      ::
+      .. code-block:: bash
 
          sierra \
             --sierra-root=~/test \
-            --controller=default.default \
-            --engine=plugins.yamlsim \
-            --project=projects.sample_yamlsim \
+            --engine=plugins.jsonsim \
+            --jsonsim-path=~/git/sierra-sample-project/plugins/jsonsim/jsonsim.py \
+            --project=projects.sample_jsonsim \
+            --expdef=expdef.json \
+            --expdef-template=~/git/sierra-sample-project/exp/jsonsim/template.json \
             --n-runs=4 \
-            --expdef-template=~/git/sierra-sample-project/exp/yamlsim/template.yaml \
-            --scenario=scenario1 \
-            --expdef=expdef.yaml \
-            --yamlsim-path=~/git/sierra-sample-project/plugins/yamlsim/yamlsim.py \
-            --proc proc.statistics proc.collate \
-            --controller=default.default \
-            --batch-criteria noise_floor.1.9.C5 \
-            --pipeline 1 2 3 4
+            --controller=filter.lowpass \
+            --scenario=moving \
+            --batch-criteria noise_level.0.8.C5
 
    .. tab-item:: YAML config
 
       .. code-block:: YAML
 
          intra-exp:
-           TSNE_default:
-             - src: alg-behavior
-                dest: alg-behavior-intra
-                vcols:
-                  - throughput
-                  - latency
-                  - energy
-                  - path_eff
-                  - collisions
-                  - coverage
-                  - convergence
-                  - load_balance
-                labelcol: controller
-                type: tSNE
+           HM_error:
+             - src: error-map
+               dest: error-map
+               type: heatmap
+               title: Filter error over time
+               xlabel: Part of run
+               ylabel: Error
+               zlabel: Fraction of datapoints
 
-A t-SNE of from a single experiment's data. Generate static images with
-``--graphs-backend=matplotlib`` or interactive widgets with
-``--graphs-backend=bokeh``:
+With ``--graphs-backend=matplotlib`` (static images) and ``--graphs-backend=bokeh``
+(interactive widgets), respectively:
 
 .. tab-set::
 
@@ -935,10 +1039,75 @@ A t-SNE of from a single experiment's data. Generate static images with
          :header-rows: 0
          :widths: 50 50
 
-         * - .. figure:: figures/graphs/yamlsim/intra/tSNE-alg-behavior-intra.png
+         * - .. figure:: figures/graphs/jsonsim/intra/HM-error-map.png
 
+                How often each size of error occurs in each part of a run.
+
+           -
 
    .. tab-item:: bokeh
 
       .. raw:: html
-         :file: figures/graphs/yamlsim/intra/tSNE-alg-behavior-intra.html
+         :file: figures/graphs/jsonsim/intra/HM-error-map.html
+
+
+t-SNE Examples
+==============
+
+t-SNE draws datapoints with many dimensions in two, such that similar ones are close
+together. This is for a single experiment.
+
+Using the :xref:`YAMLSIM sample project <SIERRA_SAMPLE_PROJECT>`:
+
+.. tab-set::
+
+   .. tab-item:: SIERRA cmd
+
+      .. code-block:: bash
+
+         sierra \
+            --sierra-root=~/test \
+            --engine=plugins.yamlsim \
+            --yamlsim-path=~/git/sierra-sample-project/plugins/yamlsim/yamlsim.py \
+            --project=projects.sample_yamlsim \
+            --expdef=expdef.yaml \
+            --expdef-template=~/git/sierra-sample-project/exp/yamlsim/template.yaml \
+            --n-runs=4 \
+            --controller=classifier.single \
+            --scenario=clear \
+            --batch-criteria noise_floor.0.8.C5
+
+   .. tab-item:: YAML config
+
+      .. code-block:: YAML
+
+         intra-exp:
+           TSNE_modulation:
+             - src: features
+               dest: features
+               type: tsne
+               vcols: [feature0, feature1, feature2, feature3, feature4, feature5, feature6, feature7]
+               labelcol: modulation
+               title: Received bursts
+
+With ``--graphs-backend=matplotlib`` (static images) and ``--graphs-backend=bokeh``
+(interactive widgets), respectively:
+
+.. tab-set::
+
+   .. tab-item:: matplotlib
+
+      .. list-table::
+         :header-rows: 0
+         :widths: 50 50
+
+         * - .. figure:: figures/graphs/yamlsim/intra/tSNE-features.png
+
+                Bursts with the same modulation form clusters.
+
+           -
+
+   .. tab-item:: bokeh
+
+      .. raw:: html
+         :file: figures/graphs/yamlsim/intra/tSNE-features.html

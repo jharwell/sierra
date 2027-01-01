@@ -5,7 +5,7 @@ config/controllers.yaml
 =======================
 
 
-Configuration for robot controllers. Optional. If this config file is present,
+Configuration for controllers. Optional. If this config file is present,
 arguments to ``--controller`` must conform to the following schema::
 
   CATEGORY.TYPE
@@ -19,7 +19,7 @@ and separated by a ``.``. If the config file is not present, then arguments to
   to do more complex things, see :ref:`tutorials/project/generators`.
 
 - Allows users to declare what types of :ref:`products <plugins/prod>` should be
-  considered for generation based on the value of ``--controller``).
+  considered for generation based on the value of ``--controller``.
 
 This config file should contain project-dependent root-level dictionaries. Each
 root-level dictionary is treated as the name of a :term:`Controller Category`
@@ -49,10 +49,10 @@ subsection keys are supported, each taking a list of three-element lists:
    can be a string or a python list/dictionary, depending on the
    ``--expdef<src/reference/cli:sierra---expdef>`` plugin used.
 
-``element_add`` Add a new child element. Format: ``[path, child_tag,
-   attr_dict]`` where ``attr_dict`` is a string OR which can be a string or a
-   python dictionary, parsed via AST to produce a Python dictionary of attribute
-   names and values for the new element.
+``element_add``
+   Add a new child element. Format: ``[path, child_tag, attr_dict]``, where
+   ``attr_dict`` is a string containing a python dictionary with the names and
+   values of the attributes of the new element.
 
 All three subsections are optional. The path syntax in each list entry depends
 on your template format: XPath for XML, JSONPath for JSON, YAMLPath for YAML.
@@ -72,7 +72,7 @@ values, regardless of template format. See
 :ref:`tutorials/plugins/expdef/tokens` for their full definitions.
 
 ``__CONTROLLER__``
-   Used in ``attr_change`` entries to target the controller element in the
+   Used in ``element_change`` entries to target the controller element in the
    template. SIERRA replaces it with the resolved controller name regardless
    of template format. For XML templates (including ARGoS ``.argos`` files),
    the path expression uses XPath; for JSON/YAML templates it uses the
@@ -82,7 +82,7 @@ values, regardless of template format. See
 
    .. code-block:: yaml
 
-      attr_change:
+      element_change:
         - ['.//controllers', '__CONTROLLER__', 'MyControllerName']
 
    This is **required** for ARGoS projects to allow SIERRA to unambiguously
@@ -96,16 +96,45 @@ values, regardless of template format. See
    prefix and numeric ID. Use this to set per-robot parameters that cannot be
    controlled through batch criteria.
 
+A change which can't be applied, e.g., because the path doesn't exist in the template,
+is a warning, not an error (see :ref:`arch/adr/0023`). Unknown keys are ignored
+*without* a warning, so check the generated input files when you change this file.
+
 A complete ``controllers.yaml`` configuration is shown below, separated by
 engine:
 
 .. tab-set::
 
+   .. tab-item:: JSON
+
+      .. code-block:: YAML
+
+         filter:
+           controllers:
+             - name: average
+               json:
+                 attr_change:
+                   - ["$.filter", "type", "average"]
+                   - ["$.filter", "window", "8"]
+
+               # Graph categories to generate for this controller. The anchor
+               # lets other controllers use the same list.
+               graphs: &all_graphs
+                 - LN_tracking
+                 - SM_error
+
+             - name: lowpass
+               json:
+                 attr_change:
+                   - ["$.filter", "type", "lowpass"]
+                   - ["$.filter", "gain", "0.2"]
+               graphs: *all_graphs
+
    .. tab-item:: ARGoS
 
       .. code-block:: YAML
 
-         my_base_graphs:
+         my_base_graphs: &my_base_graphs
            - LN_MyCategory1
            - LN_MyCategory2
 
@@ -115,14 +144,9 @@ engine:
            # in this category (e.g. setting ARGoS loop functions, or QT
            # visualization functions when --engine-vc is passed).
            xml:
-             element_change:
-               - ['.//loop-functions/parent', 'child', 'stepchild']
              attr_change:
                - ['.//loop-functions', 'label', 'my_category_loop_functions']
                - ['.//qt-opengl/user_functions', 'label', 'my_category_qt_loop_functions']
-             element_add:
-               - ...
-               - ...
 
            # Under ``controllers`` is a list of controllers which can be
            # passed as part of ``--controller`` when invoking SIERRA, matched
@@ -135,7 +159,7 @@ engine:
            controllers:
              - name: FizzBuzz
                xml:
-                 attr_change:
+                 element_change:
                    - ['.//controllers', '__CONTROLLER__', 'FizzBuzz']
 
                # Optional: inherit graph categories common to multiple controllers.
@@ -152,7 +176,7 @@ engine:
 
       .. code-block:: YAML
 
-        my_base_graphs:
+        my_base_graphs: &my_base_graphs
           - LN_MyCategory1
           - LN_MyCategory2
 

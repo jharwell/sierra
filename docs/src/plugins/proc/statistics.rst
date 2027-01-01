@@ -12,14 +12,18 @@ Statistics Generation
 When doing Monte Carlo simulations, or dealing with any sort of :term:`Engine`
 or :term:`Project` which contains randomness, data analysis an the ensemble
 level is required. This plugin supports such analysis by automatically computing
-statistics to e.g., enable plotting 95% confidence intervals on graph
-products in stage 4. It supports the following measures of central tendency and
+statistics to e.g., enable plotting how much runs differ on graph products in
+stage 4. It supports the following measures of central tendency and
 (optionally) associated measures of spread:
 
-- mean - 95% confidence intervals, box-and-whisker calculations (IQR, CI
+- mean - standard deviation, 95% confidence interval, box-and-whisker calculations (IQR, CI
   high/low, median, etc).
 
 - median - IQR.
+
+The standard deviation (``2sd``) is for seeing how much runs differ, and the confidence
+interval (``conf95``) for seeing whether means differ. See :ref:`arch/adr/0036` for why
+there are both.
 
 This plugin processes at the file level for each :term:`Experimental Run`. All
 :term:`Raw Output Data` files produced by each run are gathered and statistics
