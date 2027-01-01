@@ -810,6 +810,23 @@ def test_network_attrs(make_pathset):
     )
 
 
+@pytest.mark.mpl_image_compare(baseline_dir=BASELINE, tolerance=TOL)
+@pytest.mark.parametrize("attr", ["edge_color_attr", "edge_label_attr"])
+def test_network_edge_attrs(make_pathset, attr):
+    ps = make_pathset()
+    generate.network_graphml(ps.input_root, "net", kind="tree")
+    return _run(
+        ps,
+        graphs.network,
+        input_stem="net",
+        output_stem="net",
+        title="Edges",
+        layout="bfs",
+        medium=conftest.GRAPHML_MEDIUM,
+        **{attr: "name" if attr == "edge_label_attr" else "weight"},
+    )
+
+
 def test_network_missing_input(make_pathset):
     ps = make_pathset()
     assert (

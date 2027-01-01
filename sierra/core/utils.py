@@ -399,20 +399,6 @@ def gen_scenario_spec(cmdopts: types.Cmdopts, **kwargs) -> dict[str, tp.Any]:
     return module.to_dict(scenario)
 
 
-def sphinx_ref(ref: str) -> str:
-    try:
-        # This is kind of a hack...
-        if __sphinx_build_man__:  # type: ignore[name-defined]
-            parts = ref.split(".")
-            stripped = parts[-1]
-            return stripped[:-1]
-
-    except NameError:
-        pass
-
-    return ref
-
-
 utf8open = functools.partial(open, encoding="UTF-8")
 """
 Explictly specify that the type of file being opened is UTF-8, which is should

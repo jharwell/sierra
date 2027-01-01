@@ -14,7 +14,6 @@ import psutil
 
 # Project packages
 import sierra.version
-from sierra.core import utils
 
 VERSION_MSG = (
     "reSearch pIpEline for Reproducibility, Reusability and "
@@ -28,12 +27,52 @@ VERSION_MSG = (
 )
 
 
+def clean_help(text: str) -> str:
+    """Remove the indentation which help text only has because of the code around it.
+
+    The docs render help text as reStructuredText, where indented text is a quote.
+    :func:`inspect.cleandoc` isn't enough, because:
+
+    - Text from e.g. :meth:`BaseCmdline.stage_usage_doc`, which isn't indented, is added
+      to the end.
+
+    - Lists are often indented relative to the text before them.
+    """
+    first, *rest = text.expandtabs().split("\n")
+    indents = [len(line) - len(line.lstrip()) for line in rest if line.strip()]
+    common = 0
+    if indents and indents[0] > 0:
+        common = min(i for i in indents if i > 0)
+
+    lines = [first.strip()]
+    lines += [line[min(common, len(line) - len(line.lstrip())) :] for line in rest]
+
+    cleaned = []
+    shift = 0
+    after_text = True
+    for line in lines:
+        content = line.lstrip()
+        indent = len(line) - len(content)
+        if content:
+            if indent == 0:
+                shift = 0
+            elif after_text and content.startswith("- "):
+                shift = indent
+            after_text = indent == 0 and not content.startswith("- ")
+        if content or (cleaned and cleaned[-1]):
+            cleaned.append(line[min(shift, indent) :].rstrip())
+
+    return "\n".join(cleaned).strip()
+
+
 class ArgumentParser(argparse.ArgumentParser):
     """SIERRA's argument parser overriding default argparse behavior.
 
-    Delivers a custom help message without listing options, as the options which
-    SIERRA accepts differs dramatically depending on loaded plugins.
+    - Delivers a custom help message without listing options, as the options which SIERRA
+      accepts differs dramatically depending on loaded plugins.
 
+    - Cleans up the help text of all options, so that it is rendered correctly in the
+      docs. See :func:`~sierra.core.cmdline.clean_help`.
     """
 
     HELP_MSG = (
@@ -42,6 +81,24 @@ class ArgumentParser(argparse.ArgumentParser):
         "plugin set. 'man sierra' will give you the full set of options\n"
         "that comes with SIERRA.\n\n"
     )
+
+    def add_argument(self, *args, **kwargs):
+        if kwargs.get("help"):
+            kwargs["help"] = clean_help(kwargs["help"])
+        return super().add_argument(*args, **kwargs)
+
+    def add_argument_group(self, *args, **kwargs):
+        # Options in a group are added to the group, not to the parser
+        group = super().add_argument_group(*args, **kwargs)
+        original = group.add_argument
+
+        def add_argument(*args, **kwargs):
+            if kwargs.get("help"):
+                kwargs["help"] = clean_help(kwargs["help"])
+            return original(*args, **kwargs)
+
+        group.add_argument = add_argument  # type: ignore[method-assign]
+        return group
 
     def error(self, message):
         self.print_usage(sys.stderr)
@@ -77,17 +134,14 @@ class BaseCmdline:
     @staticmethod
     def stage_usage_doc(stages: list[int], omitted: str = "If omitted: N/A.") -> str:
         lst = ",".join(map(str, stages))
-        return "\nUsed by stage {}; can be omitted otherwise. {}\n".format(lst, omitted)
+        return "\n\nUsed by stage {}; can be omitted otherwise. {}\n".format(
+            lst, omitted
+        )
 
     @staticmethod
     def bc_applicable_doc(criteria: list[str]) -> str:
-        lst = "".join("   - " + bc + "\n" for bc in criteria)
-        return f"\nApplicable batch criteria:\n\n{lst}\n"
-
-    @staticmethod
-    def graphs_applicable_doc(graphs: list[str]) -> str:
-        lst = "".join("   - " + utils.sphinx_ref(graph) + "\n" for graph in graphs)
-        return f"\nApplicable graphs:\n\n{lst}\n"
+        lst = "".join("- " + bc + "\n" for bc in criteria)
+        return f"\n\nApplicable batch criteria:\n\n{lst}\n"
 
 
 class BootstrapCmdline(BaseCmdline):

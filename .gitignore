@@ -67,6 +67,8 @@ docs/_build/
 docs/autoapi
 *.doctree
 *.html
+# Interactive graphs in the docs
+!docs/src/plugins/prod/figures/graphs/**/*.html
 
 # PyBuilder
 target/

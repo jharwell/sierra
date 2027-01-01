@@ -32,47 +32,36 @@ def build(parents: list[argparse.ArgumentParser], stages: list[int]) -> PluginCm
     cmdline.multistage.add_argument(
         "--spread",
         choices=["none", "2sd", "conf95", "bw", "iqr"],
-        help=""" Specify what kinds of measures of statistical spread, if any,
-             should be calculated on the distribution of experimental data:
+        help="""
+             Specify what to calculate about how experimental data is spread out, if
+             anything.
 
-               - ``none`` - Do not generate any additional distribution stats.
+             - ``none`` - Nothing.
 
-               - For ``--center=mean``:
+             For ``--center=mean``:
 
-                 - ``2sd`` - Calculate standard deviation of experimental
-                   distribution and show two standard deviations to either side
-                   of the calculated mean on relevant graphs. If runs are
-                   roughly normally distributed, this contains about 95%% of
-                   them.
+             - ``2sd`` - Two standard deviations to either side of the mean. If runs are
+               roughly normally distributed, this contains about 95%% of them.
 
-                   .. versionadded:: 1.5.17
+               .. versionadded:: 1.5.17
 
-                 - ``conf95`` - Calculate the 95%% confidence interval of the
-                   mean, and show it on relevant graphs. It gets smaller with
-                   more runs, so use this to check whether means differ. Needs at
-                   least 2 runs.
+             - ``conf95`` - The 95%% confidence interval of the mean. It gets smaller with
+               more runs, so use this to check whether means differ. Needs at least 2
+               runs.
 
-                   .. versionchanged:: 1.5.17
-                      Previously showed two standard deviations to either side
-                      of the mean, which is now ``2sd``.
+               .. versionchanged:: 1.5.17
+                  Previously showed two standard deviations to either side of the mean,
+                  which is now ``2sd``.
 
-                 - ``bw`` - Calculate statistics necessary to show box and
-                   whisker plots around each mean point in supported
-                   graphs.
+             - ``bw`` - Box and whisker plots around each mean point.
 
-                - For ``--center=median``:
+             For ``--center=median``:
 
-                  - ``iqr`` - Calculate interquartile range (IQR) of experimental
-                   distribution and show distribution on relevant
-                   graphs w.r.t. the calculated median.
+             - ``iqr`` - The interquartile range (IQR).
 
+             See :ref:`plugins/prod/graphs/stats` for what each looks like, and which
+             graphs show it.
              """
-        + cmdline.graphs_applicable_doc(
-            [
-                ":py:func:`Summary Line <sierra.core.graphs.summary_line.generate>`",
-                ":py:func:`Stacked Line <sierra.core.graphs.stacked_line.generate>`",
-            ]
-        )
         + cmdline.stage_usage_doc([3, 4, 5]),
         default="none",
     )

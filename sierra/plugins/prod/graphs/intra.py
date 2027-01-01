@@ -69,6 +69,7 @@ def _heatmap_kwargs(
         "xcol": loaded["x"],
         "ycol": loaded["y"],
         "zcol": loaded["z"],
+        "transpose": cmdopts["plot_transpose_graphs"],
         "stats_center": cmdopts.get("center", "mean"),
     }
 
@@ -258,7 +259,7 @@ KINDS = {
         cli_flag="graphs_no_NW",
         label="Networks",
         func=graphs.network,
-        medium="storage.grapml",
+        medium="storage.graphml",
         kwargs_fn=_network_kwargs,
     ),
 }

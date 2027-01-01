@@ -34,11 +34,11 @@ class PluginCmdline(cmdline.BaseCmdline):
         Scaffold CLI by defining the parser and common argument groups.
         """
         if parents:
-            self.parser = argparse.ArgumentParser(
+            self.parser = cmdline.ArgumentParser(
                 prog="sierra", parents=parents, add_help=False, allow_abbrev=False
             )
         else:
-            self.parser = argparse.ArgumentParser(
+            self.parser = cmdline.ArgumentParser(
                 prog="sierra", add_help=False, allow_abbrev=False
             )
 

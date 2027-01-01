@@ -232,7 +232,7 @@ roc = strictyaml.Map(
         strictyaml.Optional("dest"): strictyaml.Str(),
         "type": strictyaml.Enum(["roc"]),
         strictyaml.Optional(
-            "title", default="Receive Operating Characteristic"
+            "title", default="Receiver Operating Characteristic"
         ): strictyaml.Str(),
         strictyaml.Optional(
             "xlabel", default="False Positive Rate (FPR)"

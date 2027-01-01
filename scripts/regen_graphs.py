@@ -1,50 +1,32 @@
 #!/usr/bin/env python3
-"""Regenerate every figure referenced by docs/src/plugins/prod/graphs.rst.
+"""Regenerate every figure in docs/src/plugins/prod/graphs.rst.
 
-Runs the SIERRA sample projects for BOTH the matplotlib and bokeh backends and
-collects the results into a ready-to-drop-in ``figures/`` tree whose paths match
-graphs.rst.
+Runs the jsonsim and yamlsim sample projects, and collects the figures which the page
+uses into a ``figures/graphs/`` tree with the same paths. Takes about 20 minutes, and
+needs nothing except SIERRA and the sample project.
 
-WHY THIS SCRIPT EXISTS (bokeh single-version constraint)
---------------------------------------------------------
-Bokeh embeds a serialized model into each standalone HTML blob. When a browser
-renders a page (a Sphinx doc page) containing several such blobs, it loads
-BokehJS exactly ONCE -- the version demanded by the FIRST blob it encounters --
-and only blobs whose serialization matches that BokehJS version render; the rest
-silently blank out. So every .html figure that can land on the SAME doc page MUST
-be produced by the SAME bokeh version. The only reliable guarantee is to
-regenerate them all in one pass with one pinned environment (see --bokeh-version).
-The matplotlib PNGs have no such constraint; we regenerate them in the same pass
-anyway so both backends come from identical data + sierra version, with no drift
-between the static and interactive tabs. Stages 1-3 (generate/run/process+collate)
-are backend-agnostic, so they run ONCE per project (with the first backend); each
-subsequent backend re-runs stage 4 ONLY against the same --sierra-root, reusing
-the collated data instead of re-simulating.
+WHAT TO RUN
+-----------
+``BATCHES`` is a list of batches, each with a list of steps. A step is one invocation of
+SIERRA on that batch, and names the figures to keep from it. They end up in
+``figures/graphs/<step>/``, with the path they have in the ``graphs/`` directory of the
+batch.
 
-ON-DISK LAYOUT (from sierra core batchroot.py)
-----------------------------------------------
-Batch root:
-  <sierra_root>/<project>/<controller>/<scenario>/<template_stem>-<criteria>
-Under it (PathSet.from_root):
-  graphs/                 <- intra-experiment graph root
-  graphs/<per-exp-dir>/   <- one dir per experiment (RST examples show ONE exp)
-  graphs/inter-exp/       <- collated inter-experiment graphs
-Each graph is written as <dest>.png (matplotlib) or <dest>.html (bokeh). This
-script imports sierra.core.batchroot directly to resolve those paths, so it never
-duplicates the path formula.
+To add a figure, add it to a step and use it on the page.
+tests/unit/graphs_docs_test.py checks that the page and this script have the same
+figures, and that there is an example of each type of graph.
 
-OUTPUT: a drop-in figures/ tree (ZERO renaming)
------------------------------------------------
-The collector does NOT rename anything. It copies each graphs directory WHOLESALE
-into a subdir that mirrors the run:
-    figures/<project>/intra[-<stats>]/<dest>.{png,html}   (per-exp graphs)
-    figures/<project>/inter/<dest>.{png,html}             (collated graphs)
-Disambiguation is the subdir PATH (project + scope + stats), never the filename.
-After a run:  cp -r <staging>/figures docs/src/plugins/prod/
+WHY ALL AT ONCE
+---------------
+A page loads BokehJS once, and can only show graphs which were generated with that
+version of bokeh. The others silently stay blank. So all .html files have to come from
+the same version; see ``--bokeh-version``. Generating the .png files at the same time
+means that they show the same data.
 """
 
 import argparse
 import dataclasses
+import importlib.metadata
 import os
 import pathlib
 import shlex
@@ -71,381 +53,417 @@ def die(msg: str) -> tp.NoReturn:
 
 
 # --------------------------------------------------------------------------
-# Project descriptions -- data, not repeated code.
+# What to run -- data, not repeated code.
 # --------------------------------------------------------------------------
-@dataclasses.dataclass
-class Project:
-    """One sample project to regenerate, plus how to invoke and collect it."""
+@dataclasses.dataclass(frozen=True)
+class Step:
+    """One invocation of SIERRA on a batch, and which figures to keep from it."""
 
-    name: str  # --only selector, and figures/<name>/ prefix
-    controller: str
-    engine: str
-    project: str  # sierra --project value
+    #: Unique. Figures go in ``figures/graphs/<name>/``.
+    name: str
+    #: The --pipeline to run.
+    stages: tuple[int, ...]
+    flags: tuple[str, ...] = ()
+    #: Relative to the ``graphs/`` directory, without the extension.
+    figures: tuple[str, ...] = ()
+
+
+@dataclasses.dataclass(frozen=True)
+class Batch:
+    #: Used for --only. Batches with different names don't share any files.
+    name: str
+    #: Which simulator: jsonsim or yamlsim.
+    sim: str
     scenario: str
-    template: str  # basename under <sample_root>/exp/<...>
-    criteria: str
-    # Extra flags common to every backend/stats invocation for this project.
-    extra_flags: tp.List[str] = dataclasses.field(default_factory=list)
-    # Extra environment variables the sierra subprocess needs, as a list of
-    # (name, value-suffix) pairs. The suffix is appended to any existing value
-    # of that var (':'-joined, PATH-style), so a pre-set value is preserved.
-    # {sample_root} in the suffix is expanded. ARGoS needs ARGOS_PLUGIN_PATH to
-    # point at the compiled controller/loop-function libraries.
-    env_append: tp.List[tp.Tuple[str, str]] = dataclasses.field(default_factory=list)
-    # ARGoS varies --spread and tags the intra subdir with it; other projects
-    # use a single (None) variant collected into plain intra/.
-    stats_spread: tp.List[tp.Optional[str]] = dataclasses.field(
-        default_factory=lambda: [None]
+    criteria: tuple[str, ...]
+    n_runs: int
+    #: More than one means that the steps are run for each of them. Stage 5 is only run
+    #: once, and compares them.
+    controllers: tuple[str, ...]
+    steps: tuple[Step, ...]
+    flags: tuple[str, ...] = ()
+
+
+def _spread(name: str, center: str, spread: str, **kwargs) -> Step:
+    """Stages 3-4 with some statistics, which don't need stages 1-2 again."""
+    return Step(
+        name=name,
+        stages=(3, 4),
+        flags=(f"--center={center}", f"--spread={spread}", *kwargs.pop("flags", ())),
+        **kwargs,
     )
-    stats_center: tp.List[tp.Optional[str]] = dataclasses.field(
-        default_factory=lambda: "mean"
-    )
-
-    # Collect the collated inter-exp graphs only on this stats value (ARGoS shows
-    # them once, not per-stats). None => collect on the single/first variant.
-    inter_on_stats: tp.Optional[str] = None
-    expect_fail: bool = False  # pending config: never aborts the regen
-
-    def template_path(self, sample_root: pathlib.Path) -> pathlib.Path:
-        return sample_root / "exp" / self.name / self.template
-
-    def sierra_root(self, base: str, stats: tp.Optional[str]) -> str:
-        # ARGoS uses per-stats roots (<base>-none / <base>-2sd); single-variant
-        # projects use <base>-<name>.
-        suffix = stats if stats is not None else self.name
-        return f"{base}-{suffix}"
-
-    def build_env(self, sample_root: pathlib.Path) -> tp.Optional[tp.Dict[str, str]]:
-        """Return the subprocess environment, or None if unchanged from parent.
-
-        Each (name, suffix) in env_append is appended PATH-style to the current
-        value of that variable, preserving anything already set.
-        """
-        if not self.env_append:
-            return None
-        env = dict(os.environ)
-        for name, suffix in self.env_append:
-            suffix = suffix.format(sample_root=sample_root)
-            existing = env.get(name, "")
-            env[name] = f"{existing}:{suffix}" if existing else suffix
-        return env
 
 
-def build_projects(sample_root: pathlib.Path) -> tp.List[Project]:
-    return [
-        Project(
-            name="argos",
-            controller="foraging.footbot_foraging",
-            engine="engine.argos",
-            project="projects.sample_argos",
-            scenario="LowBlockCount.10x10x2",
-            template="template.argos",
-            criteria="population_size.Linear5.C5",
-            extra_flags=[
-                "--exp-setup=exp_setup.T1000.K5",
-                "--physics-n-engines=1",
-                "--with-robot-leds",
-                "--with-robot-rab",
-                "--exp-n-datapoints-factor=0.1",
-            ],
-            stats_center=["mean", "median"],
-            stats_spread=["bw", "2sd"],
-            inter_on_stats="none",
-            env_append=[("ARGOS_PLUGIN_PATH", "{sample_root}/argos/build")],
+#: Don't average anything over runs; there is only one.
+_ONE_RUN = ("--proc", "proc.pseudostats")
+
+_FINAL_ERROR = ("inter-exp/SM-final-error",)
+
+BATCHES = (
+    # A filter follows a noisy signal
+    Batch(
+        name="tracking",
+        sim="jsonsim",
+        scenario="moving",
+        criteria=("noise_level.0.8.C5",),
+        n_runs=32,
+        controllers=("filter.lowpass", "filter.raw"),
+        # The page only has linegraphs from this, and the others take a while
+        flags=(
+            "--exp-setup=exp_setup.T100.K1",
+            "--graphs-no-HM",
+            "--graphs-no-HG",
+            "--graphs-no-SP",
         ),
-        Project(
-            name="yamlsim",
-            controller="classifier.single",
-            engine="plugins.yamlsim",
-            project="projects.sample_yamlsim",
-            scenario="clear",
-            template="template.yaml",
-            criteria="noise_floor.0.8.C5",
-            extra_flags=[
-                "--expdef=expdef.yaml",
-                f"--yamlsim-path={sample_root}/plugins/yamlsim/yamlsim.py",
-                "--proc",
-                "proc.statistics",
-                "proc.collate",
-            ],
+        steps=(
+            Step(name="tracking-run", stages=(1, 2)),
+            _spread(
+                "tracking-none",
+                "mean",
+                "none",
+                figures=("c1-exp4/SLN-tracking", "inter-exp/SLN-error-over-time"),
+            ),
+            _spread("tracking-2sd", "mean", "2sd", figures=("c1-exp4/SLN-tracking",)),
+            Step(
+                name="compare-2sd",
+                stages=(5,),
+                flags=("--spread=2sd",),
+                figures=("SM-cc-final-error",),
+            ),
+            _spread(
+                "tracking-conf95", "mean", "conf95", figures=("c1-exp4/SLN-tracking",)
+            ),
+            Step(
+                name="compare-conf95",
+                stages=(5,),
+                flags=("--spread=conf95",),
+                figures=("SM-cc-final-error",),
+            ),
         ),
-        Project(
-            name="jsonsim",
-            controller="filter.lowpass",
-            engine="plugins.jsonsim",
-            project="projects.sample_jsonsim",
-            scenario="moving",
-            template="template.json",
-            criteria="noise_level.0.8.C5",
-            extra_flags=[
-                "--expdef=expdef.json",
-                f"--jsonsim-path={sample_root}/plugins/jsonsim/jsonsim.py",
-                "--proc",
-                "proc.statistics",
-                "proc.collate",
-            ],
+    ),
+    # How should the filter be tuned? Once with few runs, and once with many.
+    Batch(
+        name="tuning-4-runs",
+        sim="jsonsim",
+        scenario="moving",
+        criteria=("filter_gain.1.9.C9",),
+        n_runs=4,
+        controllers=("filter.adjustable",),
+        flags=("--exp-setup=exp_setup.T100.K1", "--graphs=inter"),
+        steps=(
+            Step(name="tuning-4-runs", stages=(1, 2)),
+            _spread("4-runs-2sd", "mean", "2sd", figures=_FINAL_ERROR),
+            _spread("4-runs-conf95", "mean", "conf95", figures=_FINAL_ERROR),
         ),
-    ]
+    ),
+    Batch(
+        name="tuning-64-runs",
+        sim="jsonsim",
+        scenario="moving",
+        criteria=("filter_gain.1.9.C9",),
+        n_runs=64,
+        controllers=("filter.adjustable",),
+        flags=("--exp-setup=exp_setup.T100.K1", "--graphs=inter"),
+        steps=(
+            Step(name="tuning-64-runs", stages=(1, 2)),
+            _spread("64-runs-none", "mean", "none", figures=_FINAL_ERROR),
+            _spread("64-runs-2sd", "mean", "2sd", figures=_FINAL_ERROR),
+            _spread("64-runs-conf95", "mean", "conf95", figures=_FINAL_ERROR),
+            _spread("64-runs-bw", "mean", "bw", figures=_FINAL_ERROR),
+            _spread("64-runs-median", "median", "none", figures=_FINAL_ERROR),
+            _spread("64-runs-iqr", "median", "iqr", figures=_FINAL_ERROR),
+        ),
+    ),
+    # The same, but for each noise level
+    Batch(
+        name="surface",
+        sim="jsonsim",
+        scenario="moving",
+        criteria=("noise_level.0.8.C9", "filter_gain.1.9.C9"),
+        n_runs=4,
+        controllers=("filter.adjustable",),
+        flags=("--exp-setup=exp_setup.T100.K1", "--graphs=inter"),
+        steps=(
+            Step(
+                name="surface",
+                stages=(1, 2, 3, 4),
+                figures=("inter-exp/HM-error-surface",),
+            ),
+        ),
+    ),
+    # The signal changes faster and faster, until the filter can't follow
+    Batch(
+        name="lag",
+        sim="jsonsim",
+        scenario="speeding_up",
+        criteria=("filter_gain.1.9.C5",),
+        n_runs=1,
+        controllers=("filter.adjustable",),
+        flags=("--exp-setup=exp_setup.T400.K1", *_ONE_RUN),
+        steps=(
+            Step(
+                name="lag",
+                stages=(1, 2, 3, 4),
+                figures=(
+                    "c1-exp0/SLN-tracking",
+                    "c1-exp0/SP-filter-vs-signal",
+                    "c1-exp0/HG-error",
+                    "c1-exp4/SP-filter-vs-signal",
+                    "c1-exp4/SP-sensor-vs-signal",
+                    "inter-exp/SP-filter-vs-signal",
+                    "inter-exp/HG-error",
+                ),
+            ),
+        ),
+    ),
+    Batch(
+        name="error-map",
+        sim="jsonsim",
+        scenario="speeding_up",
+        criteria=("noise_level.0.8.C5",),
+        n_runs=16,
+        controllers=("filter.lowpass",),
+        flags=("--exp-setup=exp_setup.T400.K1", "--exp-range=2:2", "--graphs=intra"),
+        steps=(
+            Step(
+                name="error-map", stages=(1, 2, 3, 4), figures=("c1-exp2/HM-error-map",)
+            ),
+        ),
+    ),
+    # Recognizing radio signals, with more and more noise
+    Batch(
+        name="classifier",
+        sim="yamlsim",
+        scenario="clear",
+        criteria=("noise_floor.0.12.C5",),
+        n_runs=1,
+        controllers=("classifier.single",),
+        flags=_ONE_RUN,
+        steps=(
+            # Networks aren't stored as .csv, so they are processed separately
+            Step(
+                name="classifier-networks",
+                stages=(1, 2, 3),
+                flags=("--storage=storage.graphml",),
+            ),
+            Step(
+                name="classifier",
+                stages=(3, 4),
+                figures=(
+                    *(
+                        f"{exp}/{graph}"
+                        for exp in ("c1-exp0", "c1-exp4")
+                        for graph in (
+                            "CM-confusion",
+                            "NW-mesh",
+                            "RC-risk-coverage",
+                            "ROC-roc",
+                            "tSNE-features",
+                        )
+                    ),
+                    "c1-exp0/HG-confidence-overlay",
+                    "inter-exp/HG-confidence-overlay",
+                    "inter-exp/HG-confidence-steps",
+                    "inter-exp/HG-confidence-facet",
+                ),
+            ),
+        ),
+    ),
+)
+
+
+def all_figures() -> list[str]:
+    """Every figure this script generates, relative to ``figures/graphs/``."""
+    return [f"{s.name}/{f}" for b in BATCHES for s in b.steps for f in s.figures]
+
+
+def _load_bokehjs_from_cdn(html: str) -> str:
+    """Make a graph small enough to commit, from 1.5MB to about 25KB.
+
+    SIERRA puts all of BokehJS in each file, so that they also work offline. The docs
+    are online, and have many graphs on the same page.
+    """
+    from bokeh.resources import CDN, INLINE  # noqa: PLC0415
+
+    n_found = 0
+    for script, url in zip(INLINE.js_raw, CDN.js_files):
+        i = html.find(script)
+        if i != -1:  # Only the parts of BokehJS which are needed are in the file
+            n_found += 1
+            start = html.rindex("<script", 0, i)
+            end = html.index("</script>", i + len(script))
+            html = f'{html[:start]}<script src="{url}">{html[end:]}'
+
+    if n_found == 0:
+        die("Can't find BokehJS in the graph; did the format change?")
+    return html
 
 
 # --------------------------------------------------------------------------
 # Runner
 # --------------------------------------------------------------------------
 class Regen:
-    BACKENDS = ("matplotlib", "bokeh")
+    BACKENDS = {"matplotlib": ".png", "bokeh": ".html"}
 
     def __init__(self, args: argparse.Namespace) -> None:
         self.args = args
-        self.figdir = pathlib.Path(args.fig_staging) / "figures"
-        self.failed: tp.List[str] = []
-        self.missing: tp.List[str] = []
-        # sierra.core.batchroot -- imported once, used to resolve graph roots.
-        try:
-            from sierra.core import batchroot
-        except Exception as e:  # pragma: no cover - surfaced to the user
-            die(
-                f"could not import sierra.core.batchroot ({e}). "
-                "Is the SIERRA env active?"
-            )
-        self.batchroot = batchroot
+        self.figdir = pathlib.Path(args.fig_staging) / "figures" / "graphs"
+        self.failed: list[str] = []
+        self.missing: list[str] = []
 
-    # -- stage selection ---------------------------------------------------
-    def pipeline_stages(self, backend: str) -> tp.List[str]:
-        """Stages 1-3 are backend-agnostic; only stage 4 renders graphs.
+        # So that SIERRA can find the sample project
+        self.env = dict(os.environ)
+        plugin_path = [str(args.sample_root), self.env.get("SIERRA_PLUGIN_PATH", "")]
+        self.env["SIERRA_PLUGIN_PATH"] = ":".join(p for p in plugin_path if p)
 
-        Full pipeline for the first backend, stage 4 only for the rest.
-        """
-        return ["1", "2", "3", "4"] if backend == self.BACKENDS[0] else ["4"]
-
-    # -- path resolution via the real module -------------------------------
-    def graph_roots(
-        self, proj: Project, sierra_root: str
-    ) -> tp.Tuple[pathlib.Path, pathlib.Path]:
-        ns = argparse.Namespace(
-            sierra_root=sierra_root,
-            project=proj.project,
-            controller=proj.controller,
-            scenario=proj.scenario,
-            expdef_template=str(proj.template_path(self.args.sample_root)),
-            batch_criteria=[proj.criteria],
-        )
-        pathset = self.batchroot.from_cmdline(ns)
-        return pathset.graph_root, pathset.graph_interexp_root
-
-    # -- bokeh guard -------------------------------------------------------
     def check_bokeh(self) -> None:
         want = self.args.bokeh_version
         if not want:
             return
-        try:
-            import bokeh
-
-            have = bokeh.__version__
-        except Exception:
-            die(f"--bokeh-version {want} requested but bokeh not importable")
+        have = importlib.metadata.version("bokeh")
         if have != want:
-            die(
-                f"bokeh mismatch: active={have} required={want}; all .html on a "
-                "page must share one version. Refusing."
-            )
+            die(f"bokeh mismatch: active={have} required={want}")
         say(f"bokeh version pinned OK: {have}")
 
-    # -- one sierra invocation --------------------------------------------
-    def run(
-        self,
-        expect_fail: bool,
-        label: str,
-        cmd: tp.List[str],
-        env: tp.Optional[tp.Dict[str, str]] = None,
-    ) -> None:
+    def sierra_root(self, batch: Batch) -> pathlib.Path:
+        return self.args.sierra_root / batch.name
+
+    def sierra_cmd(
+        self, batch: Batch, step: Step, controller: str, backend: str
+    ) -> list[str]:
+        ext = batch.sim[: -len("sim")]
+        exp = self.args.sample_root / "exp" / batch.sim / f"template.{ext}"
+        sim = self.args.sample_root / "plugins" / batch.sim / f"{batch.sim}.py"
+        cmd = [
+            "sierra",
+            f"--sierra-root={self.sierra_root(batch)}",
+            f"--project=projects.sample_{batch.sim}",
+            f"--engine=plugins.{batch.sim}",
+            f"--{batch.sim}-path={sim}",
+            f"--expdef=expdef.{ext}",
+            f"--expdef-template={exp}",
+            f"--scenario={batch.scenario}",
+            f"--n-runs={batch.n_runs}",
+            f"--graphs-backend={backend}",
+            "--exp-overwrite",
+            *batch.flags,
+            *step.flags,
+            "--batch-criteria",
+            *batch.criteria,
+            "--pipeline",
+            *(str(s) for s in step.stages),
+        ]
+        if 5 in step.stages:
+            cmd += [
+                "--across=controllers",
+                f"--things={','.join(batch.controllers)}",
+                f"--bc-cardinality={len(batch.criteria)}",
+            ]
+        else:
+            cmd += [f"--controller={controller}"]
+        return cmd
+
+    def run(self, label: str, cmd: list[str]) -> None:
         say(label)
         if self.args.dry_run:
-            # Show only the vars this project actually adds, as a pasteable prefix.
-            prefix = ""
-            if env is not None:
-                added = _env_diff(env)
-                prefix = "".join(f"{k}={shlex.quote(v)} " for k, v in added)
-            print("    " + prefix + shlex.join(cmd))
+            print("    " + shlex.join(cmd))
             return
-        proc = subprocess.run(cmd, env=env)
+        proc = subprocess.run(cmd, env=self.env, stdin=subprocess.DEVNULL)
         if proc.returncode == 0:
-            return
-        if expect_fail:
-            warn(
-                f"{label} FAILED (rc={proc.returncode}) -- expected until "
-                "config/data added"
-            )
             return
         warn(f"{label} FAILED (rc={proc.returncode})")
         self.failed.append(label)
         if not self.args.keep_going:
-            die("aborting on failed required run (use --keep-going)")
+            die("aborting on failed run (use --keep-going)")
 
-    # -- per-exp dir selection --------------------------------------------
-    def perexp_dir(self, graph_root: pathlib.Path) -> tp.Optional[pathlib.Path]:
-        if not graph_root.is_dir():
-            return None
-        # Exclude the collated inter-exp dir, which also matches an '*exp*' glob.
-        dirs = sorted(
-            (
-                d
-                for d in graph_root.glob(self.args.perexp_glob)
-                if d.is_dir() and d.name != "inter-exp"
-            ),
-            key=_natural_key,
+    def graphs_dir(
+        self, batch: Batch, step: Step, controller: str
+    ) -> pathlib.Path:
+        """Find the directory with the graphs from a step."""
+        from sierra.core import batchroot  # noqa: PLC0415
+        from sierra.plugins.compare.graphs import outputroot  # noqa: PLC0415
+
+        root = batchroot.ExpRoot(
+            sierra_root=str(self.sierra_root(batch)),
+            project=f"projects.sample_{batch.sim}",
+            controller=controller,
+            scenario=batch.scenario,
+            leaf=batchroot.ExpRootLeaf(list(batch.criteria), "template"),
         )
-        if not dirs:
-            return None
-        if self.args.exp_index == "last":
-            return dirs[-1]
-        for d in dirs:
-            if d.name.endswith(f"exp{self.args.exp_index}"):
-                return d
-        return None
+        if 5 in step.stages:
+            things = list(batch.controllers)
+            return outputroot.PathSet("controllers", things, root).graph_root
+        return batchroot.PathSet.from_root(root).graph_root
 
-    # -- wholesale collect (zero renaming) --------------------------------
-    def collect_dir(self, src: tp.Optional[pathlib.Path], sub: str, label: str) -> None:
-        dst = self.figdir / sub
-        if self.args.dry_run:
-            print(f"    collect {src}/*.{{png,html}} -> figures/{sub}/")
-            return
-        if src is None or not src.is_dir():
-            self.missing.append(f"{label}  (no source dir: {src or '<unresolved>'})")
-            return
-        dst.mkdir(parents=True, exist_ok=True)
-        n = 0
-        for f in sorted([*src.glob("*.png"), *src.glob("*.html")]):
-            if f.is_file():
-                shutil.copy2(f, dst / f.name)
-                n += 1
-        if n == 0:
-            self.missing.append(f"{label}  (source dir empty: {src})")
+    def collect(self, batch: Batch, step: Step, ext: str) -> None:
+        """Copy the figures from a step. Only the first controller is shown."""
+        src_root = self.graphs_dir(batch, step, batch.controllers[0])
+        for figure in step.figures:
+            src = src_root / (figure + ext)
+            dst = self.figdir / step.name / (figure + ext)
+            if self.args.dry_run:
+                print(f"    {src} -> {dst}")
+            elif src.is_file():
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                if ext == ".html":
+                    dst.write_text(_load_bokehjs_from_cdn(src.read_text("utf-8")), "utf-8")
+                else:
+                    shutil.copy2(src, dst)
+            else:
+                self.missing.append(str(src))
 
-    # -- build a sierra command for one (project, backend, stats) ----------
-    def sierra_cmd(
-        self, proj: Project, backend: str, stats: tp.Optional[str], sierra_root: str
-    ) -> tp.List[str]:
-        cmd = [
-            "sierra",
-            f"--sierra-root={sierra_root}",
-            f"--controller={proj.controller}",
-            f"--engine={proj.engine}",
-            f"--project={proj.project}",
-            "--n-runs=4",
-            f"--expdef-template={proj.template_path(self.args.sample_root)}",
-            f"--scenario={proj.scenario}",
-            *proj.extra_flags,
-            "--batch-criteria",
-            proj.criteria,
-            "--prod",
-            "prod.graphs",
-            f"--graphs-backend={backend}",
-            "--exp-overwrite",
-        ]
-        if stats is not None:
-            cmd.append(f"--spread={stats}")
-        cmd += ["--pipeline", *self.pipeline_stages(backend)]
-        return cmd
+    def do_step(self, batch: Batch, step: Step) -> None:
+        # Only stages 4 and 5 depend on the backend
+        makes_graphs = any(s >= 4 for s in step.stages)
+        for i, (backend, ext) in enumerate(self.BACKENDS.items()):
+            if i > 0:
+                if not makes_graphs:
+                    break
+                only = tuple(s for s in step.stages if s >= 4)
+                step = dataclasses.replace(step, stages=only)
 
-    # -- drive one project -------------------------------------------------
-    def do_project(self, proj: Project) -> None:
-        env = proj.build_env(self.args.sample_root)
-        for stats in proj.stats_spread:
-            sierra_root = proj.sierra_root(self.args.sierra_root, stats)
-            tag = stats or proj.name
-            for backend in self.BACKENDS:
-                label = f"{proj.name.upper()}  stats={stats or '-'}  backend={backend}"
+            controllers = batch.controllers[:1] if 5 in step.stages else batch.controllers
+            for controller in controllers:
                 self.run(
-                    proj.expect_fail,
-                    label,
-                    self.sierra_cmd(proj, backend, stats, sierra_root),
-                    env=env,
+                    f"{step.name}: {controller}, {backend}",
+                    self.sierra_cmd(batch, step, controller, backend),
                 )
+            if self.args.collect:
+                self.collect(batch, step, ext)
 
-            if not self.args.collect:
-                continue
-
-            intra_root, inter_root = self.graph_roots(proj, sierra_root)
-            xe = self.perexp_dir(intra_root)
-            # ARGoS tags intra with the stats value; single-variant projects don't.
-            intra_sub = (
-                f"{proj.name}/intra-{stats}"
-                if stats is not None
-                else f"{proj.name}/intra"
-            )
-            self.collect_dir(xe, intra_sub, f"{proj.name} intra ({tag})")
-
-            # Collect the collated inter-exp graphs only once. For ARGoS that's
-            # the 'none' pass; for single-variant projects it's the only pass.
-            collect_inter = proj.inter_on_stats is None or stats == proj.inter_on_stats
-            if collect_inter:
-                self.collect_dir(inter_root, f"{proj.name}/inter", f"{proj.name} inter")
-
-    # -- top level ---------------------------------------------------------
     def main(self) -> int:
         if not shutil.which("sierra"):
             die("sierra not on PATH -- activate the SIERRA env first")
-        self.figdir.mkdir(parents=True, exist_ok=True)
         self.check_bokeh()
-
         say(f"sierra-root : {self.args.sierra_root}")
         say(f"sample-root : {self.args.sample_root}")
         say(f"figures out : {self.figdir}")
-        say(
-            f"backends    : {' '.join(self.BACKENDS)}   exp-index: {self.args.exp_index}"
-        )
-        if self.args.bokeh_version:
-            say(f"bokeh pin   : {self.args.bokeh_version}")
-        if self.args.dry_run:
-            say("MODE        : DRY RUN")
 
-        projects = build_projects(self.args.sample_root)
-        for proj in projects:
-            if self.args.only and self.args.only != proj.name:
-                continue
-            self.do_project(proj)
+        for batch in BATCHES:
+            if self.args.only in (None, batch.name):
+                for step in batch.steps:
+                    self.do_step(batch, step)
 
-        print()
-        if self.args.collect and not self.args.dry_run and self.missing:
-            warn("Figures expected but NOT found (collection skipped them):")
+        if self.missing:
+            warn("Figures which were not generated:")
             for m in self.missing:
                 print(f"    - {m}", file=sys.stderr)
         if self.failed:
-            warn("Required runs that FAILED:")
+            warn("Runs which failed:")
             for f in self.failed:
                 print(f"    - {f}", file=sys.stderr)
+        if self.failed or self.missing:
             return 1
 
         say("Done.")
         if self.args.collect and not self.args.dry_run:
-            print(f"\nDrop-in ready:  {self.figdir}")
-            print(f'  cp -r "{self.figdir}" docs/src/plugins/prod/')
-            print(
-                "All .html in that dir came from this single run => one bokeh "
-                "version =>"
-            )
-            print(
-                "no cross-version blank-out. Rebuild ALL .html together if you "
-                "rebuild any."
-            )
+            print(f"\n  cp -r {self.figdir.parent} docs/src/plugins/prod/")
         return 0
 
 
-def _env_diff(env: tp.Dict[str, str]) -> tp.List[tp.Tuple[str, str]]:
-    """Vars in env that differ from os.environ, for a pasteable dry-run prefix."""
-    return [(k, v) for k, v in env.items() if os.environ.get(k) != v]
-
-
-def _natural_key(p: pathlib.Path) -> tp.List[tp.Union[int, str]]:
-    """Sort key mimicking `sort -V` for exp0, exp1, ... exp10 ordering."""
-    import re
-
-    return [int(t) if t.isdigit() else t for t in re.split(r"(\d+)", p.name)]
-
-
-def parse_args(argv: tp.Optional[tp.List[str]] = None) -> argparse.Namespace:
+def parse_args(argv: tp.Optional[list[str]] = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(
-        description="Regenerate graphs.rst figures from the SIERRA sample projects.",
+        description="Regenerate the figures in graphs.rst from the sample projects.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     ap.add_argument(
@@ -454,24 +472,24 @@ def parse_args(argv: tp.Optional[tp.List[str]] = None) -> argparse.Namespace:
         help="print sierra invocations, don't run or collect",
     )
     ap.add_argument(
-        "--only", metavar="NAME", help="run only one project: argos|yamlsim|jsonsim"
+        "--only",
+        choices=[b.name for b in BATCHES],
+        help="run only one batch",
     )
     ap.add_argument(
-        "--keep-going",
-        action="store_true",
-        help="don't stop on the first failing required run",
+        "--keep-going", action="store_true", help="don't stop on the first failing run"
     )
     ap.add_argument(
         "--no-collect",
         dest="collect",
         action="store_false",
-        help="run sierra but skip the figures/ collection step",
+        help="run sierra but don't collect the figures",
     )
     ap.add_argument(
         "--sierra-root",
+        type=pathlib.Path,
         default=os.environ.get("SIERRA_ROOT", os.path.expanduser("~/test")),
-        help="base sierra root; per-group roots derived as "
-        "<root>-none/-2sd/-yamlsim/-jsonsim",
+        help="each batch gets its own --sierra-root in here",
     )
     ap.add_argument(
         "--sample-root",
@@ -490,16 +508,6 @@ def parse_args(argv: tp.Optional[tp.List[str]] = None) -> argparse.Namespace:
         "--bokeh-version",
         default=os.environ.get("BOKEH_VERSION", ""),
         help="if set, refuse to run unless active bokeh matches",
-    )
-    ap.add_argument(
-        "--exp-index",
-        default=os.environ.get("EXP_INDEX", "last"),
-        help="which experiment's intra graphs to collect " "('last' or an integer)",
-    )
-    ap.add_argument(
-        "--perexp-glob",
-        default=os.environ.get("PEREXP_GLOB", "*exp*"),
-        help="glob for per-exp graph dirs under graphs/",
     )
     return ap.parse_args(argv)
 

@@ -17,7 +17,7 @@ import networkx as nx
 
 
 def supports_input(fmt: str) -> bool:
-    return fmt == ".grapml"
+    return fmt == ".graphml"
 
 
 def supports_output(fmt: type) -> bool:
@@ -29,7 +29,7 @@ def graph_read(
     path: pathlib.Path, run_output_root: tp.Optional[pathlib.Path] = None, **kwargs
 ) -> nx.Graph:
     """
-    Read a dataframe from a .graphl file using networkx.
+    Read a graph from a .graphml file using networkx.
     """
     return nx.read_graphml(path)
 

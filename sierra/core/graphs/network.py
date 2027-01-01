@@ -82,20 +82,27 @@ def generate(  # noqa: PLR0913
         node_size_attr = "size"
 
     # Build plot and configure
-    plot, _ = _build_plot(G, layout)
+    plot, pos = _build_plot(G, layout)
 
     plot.opts(
         node_size=node_size_attr,
         node_color=node_color_attr if node_color_attr else "gray",
-        edge_color=edge_color_attr if edge_color_attr else "black",
-        edge_linewidth=edge_weight_attr if edge_weight_attr else 2,
         xaxis=None,
         yaxis=None,
     )
-    if backend == "bokeh" and edge_label_attr is not None:
-        plot.opts(edge_label=edge_label_attr)
-    elif backend == "matplotlib":
+    if backend == "matplotlib":
+        # Edges aren't drawn at all if edge_color is just the name of an attribute
+        plot.opts(
+            edge_color=hv.dim(edge_color_attr) if edge_color_attr else "black",
+            edge_linewidth=edge_weight_attr if edge_weight_attr else 2,
+        )
+    else:
+        plot.opts(
+            edge_color=edge_color_attr if edge_color_attr else "black",
+            edge_line_width=edge_weight_attr if edge_weight_attr else 2,
+        )
 
+    if backend == "matplotlib":
         plot.opts(
             fontsize={
                 "title": text_size["title"],
@@ -103,6 +110,10 @@ def generate(  # noqa: PLR0913
                 "ticks": text_size["tick_label"],
             }
         )
+
+    if edge_label_attr is not None:
+        plot = plot * _build_edge_labels(G, pos, edge_label_attr)
+        plot.opts(xaxis=None, yaxis=None)
 
     plot.opts(title=title)
     try:
@@ -114,6 +125,7 @@ def generate(  # noqa: PLR0913
         "Graph written to <batchroot>/%s",
         output_fpath.relative_to(pathset.batchroot),
     )
+    return True
 
 
 def _build_plot(G: nx.Graph, layout: str) -> tuple:
@@ -122,7 +134,10 @@ def _build_plot(G: nx.Graph, layout: str) -> tuple:
     # vs. plain tuple), so the common variable is annotated broadly.
     nxlayout: dict[tp.Any, tp.Any]
     if layout == "spring":
-        nxlayout = nx.spring_layout(G, k=3.0, iterations=100, seed=42, scale=5.0)
+        # Keeping nodes this far apart makes small networks easy to read, but turns
+        # large ones into a ball. Use the networkx default for those.
+        k = 3.0 if len(G) <= 50 else None
+        nxlayout = nx.spring_layout(G, k=k, iterations=100, seed=42, scale=5.0)
     elif layout == "spectral":
         nxlayout = nx.spectral_layout(G, scale=5.0)
     elif layout == "planar":
@@ -142,6 +157,16 @@ def _build_plot(G: nx.Graph, layout: str) -> tuple:
         raise RuntimeError(f"Unknown layout '{layout}'. See docs for valid values.")
 
     return hv.Graph.from_networkx(G, nxlayout), nxlayout
+
+
+def _build_edge_labels(G: nx.Graph, pos: dict, attr: str) -> hv.Labels:
+    """Put the value of an attribute in the middle of each edge which has it."""
+    labels = [
+        ((pos[u][0] + pos[v][0]) / 2.0, (pos[u][1] + pos[v][1]) / 2.0, str(label))
+        for u, v, label in G.edges(data=attr)
+        if label is not None
+    ]
+    return hv.Labels(labels, kdims=["x", "y"], vdims="label")
 
 
 def _find_root_node(G: nx.Graph):

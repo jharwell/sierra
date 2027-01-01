@@ -75,6 +75,7 @@ def generate(
                 xcol="x",
                 ycol="y",
                 zcol="z",
+                transpose=cmdopts["plot_transpose_graphs"],
                 large_text=large_text,
             )
 

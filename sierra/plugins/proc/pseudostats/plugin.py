@@ -13,6 +13,7 @@ import shutil
 import os
 
 # 3rd party packages
+import polars as pl
 
 # Project packages
 import sierra.core.variables.batch_criteria as bc
@@ -98,9 +99,15 @@ def _worker(
         utils.dir_create_checked(
             (exp_stat_root / item.relative_to(proj_output_root)).parent, exist_ok=True
         )
-        dest = (exp_stat_root / item.relative_to(proj_output_root)).with_suffix(
-            config.STATS[stats_center].spreads["none"].exts[stats_center]
-        )
+        dest = exp_stat_root / item.relative_to(proj_output_root)
+
+        # Dataframes are named as if they were statistics, because that is what graphs
+        # read. There are no statistics for other things, such as networks.
+        if plugin.supports_output(pl.DataFrame):
+            dest = dest.with_suffix(
+                config.STATS[stats_center].spreads["none"].exts[stats_center]
+            )
+
         if dataop == "move":
             item.rename(dest)
         elif dataop == "copy":

@@ -228,7 +228,8 @@ Models run in stage 3, but not by default, so add ``proc.modelrunner``:
 The filter starts out with the correct value, and takes a while to fall behind. The
 model doesn't take that into account, so the simulated error is lower. A longer run,
 such as ``--exp-setup=exp_setup.T500``, doesn't help here, because the simulator
-always records 50 datapoints.
+always records 50 datapoints, unless you say how many to record per second; e.g.,
+``exp_setup.T500.K1``.
 
 Using Results in a Model
 ========================

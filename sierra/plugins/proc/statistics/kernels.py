@@ -1,7 +1,10 @@
 # Copyright 2021 John Harwell, All rights reserved.
 #
 #  SPDX-License-Identifier: MIT
-"""Kernels for the different types of statistics generated from experiments."""
+"""Kernels for the different types of statistics generated from experiments.
+
+See :ref:`plugins/prod/graphs/stats` for which graphs show them.
+"""
 
 # Core packages
 import typing as tp
@@ -21,16 +24,6 @@ from sierra.core import config
 def mean(groupby, ungrouped: pl.DataFrame) -> dict[str, pl.DataFrame]:
     """
     Generate mean statistics only.
-
-    Applicable to:
-
-        - :func:`~sierra.core.graphs.summary_line`
-
-        - :func:`~sierra.core.graphs.stacked_line`
-
-        - :func:`~sierra.core.graphs.heatmap`
-
-        - :func:`~sierra.core.graphs.confusion_matrix`
 
     .. versionchanged:: 1.5.6
 
@@ -68,11 +61,7 @@ def stddev(
 ) -> dict[str, pl.DataFrame]:
     """Generate mean and standard deviation statistics.
 
-    Does not support non-numeric data.  Applicable to:
-
-        - :func:`~sierra.core.graphs.stacked_line`
-
-        - :func:`~sierra.core.graphs.summary_line`
+    Does not support non-numeric data.
     """
     # Get the grouping column names
     group_cols = groupby.by if hasattr(groupby, "by") else []
@@ -122,11 +111,7 @@ def conf95(groupby, ungrouped: pl.DataFrame) -> dict[str, pl.DataFrame]:
     is undefined for a single run, in which case the result is NaN and no band is
     drawn, instead of one which suggests that the mean is known exactly.
 
-    Does not support non-numeric data.  Applicable to:
-
-        - :func:`~sierra.core.graphs.stacked_line`
-
-        - :func:`~sierra.core.graphs.summary_line`
+    Does not support non-numeric data.
 
     .. versionadded:: 1.5.17
     """
@@ -169,9 +154,7 @@ def bw(groupby, ungrouped: pl.DataFrame) -> dict[str, pl.DataFrame]:
     """
     Generate statistics for plotting box and whisker plots around data points.
 
-    Does not support non-numeric data.  Applicable to:
-
-        - :func:`~sierra.core.graphs.summary_line`
+    Does not support non-numeric data.
     """
     # Get the grouping column names
     group_cols = groupby.by if hasattr(groupby, "by") else []
@@ -314,16 +297,6 @@ def median(groupby, ungrouped: pl.DataFrame) -> dict[str, pl.DataFrame]:
     """
     Generate median statistics only.
 
-    Applicable to:
-
-        - :func:`~sierra.core.graphs.summary_line`
-
-        - :func:`~sierra.core.graphs.stacked_line`
-
-        - :func:`~sierra.core.graphs.heatmap`
-
-        - :func:`~sierra.core.graphs.confusion_matrix`
-
     .. versionadded:: 1.5.14
     """
     # Get the grouping column names
@@ -356,11 +329,7 @@ def iqr(
 ) -> dict[str, pl.DataFrame]:
     """Generate IQR statistics plotting for IQR intervals.
 
-    Does not support non-numeric data.  Applicable to:
-
-        - :func:`~sierra.core.graphs.stacked_line`
-
-        - :func:`~sierra.core.graphs.summary_line`
+    Does not support non-numeric data.
     """
     # Get the grouping column names
     group_cols = groupby.by if hasattr(groupby, "by") else []

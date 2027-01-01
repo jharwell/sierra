@@ -130,7 +130,9 @@ def generate_confusion(  # noqa: PLR0913,PLR0917
 
     # Convert to pandas for holoviews
     confusion_pd = confusion_df.to_pandas()
-    dataset = hv.Dataset(confusion_pd, kdims=[predcol, truthcol], vdims="fraction")
+    # Two decimals in each cell, because more aren't readable. The data isn't rounded.
+    fraction = hv.Dimension("fraction", value_format=lambda v: f"{v:.2f}")
+    dataset = hv.Dataset(confusion_pd, kdims=[predcol, truthcol], vdims=fraction)
 
     # Finally, plot the data!
     if backend == "matplotlib":
@@ -265,9 +267,10 @@ def generate_numeric(  # noqa: PLR0913,PLR0917
 
     def _relabel(frame, col, values, labels):
         # Map each unique value in col to a display string. Values without an
-        # explicit label fall back to str(value).
+        # explicit label are shown as they are, but without unneeded decimals:
+        # averaging turns e.g. 1 into 1.0.
         cats = sorted(frame[col].unique().to_list())
-        mapping = {c: str(c) for c in cats}
+        mapping = {c: f"{c:.10g}" for c in cats}
 
         if labels is not None:
             in_data = values is not None and all(

@@ -38,7 +38,7 @@ When run:
 - Floating point numeric data is rounded to 8 decimals.
 - Integer data is not rounded.
 - Categorical data is "averaged" via ``mode()``. Thus, only
-  :ref:`--spread=mean<src/plugin/proc/statistics:sierra---spread>` is supported
+  :ref:`--spread=mean<src/plugins/proc/statistics:sierra---spread>` is supported
   for categorical data.
 
 .. NOTE:: This plugin is not intended for use with projects whose output is

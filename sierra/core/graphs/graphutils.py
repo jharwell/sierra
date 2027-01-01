@@ -382,11 +382,11 @@ def _plot_iqr_stats(
         )
         return hv.Overlay()
 
-    # Build iqr columns
+    # Build iqr columns. Quartiles are values, not distances from the median.
     cols = {}
     for c in dataset.vdims:
-        cols[f"{c}_q1"] = dataset.data[c.name] - stat_dfs["q1"][c.name].to_numpy()
-        cols[f"{c}_q3"] = dataset.data[c.name] + stat_dfs["q3"][c.name].to_numpy()
+        cols[f"{c}_q1"] = stat_dfs["q1"][c.name].to_numpy()
+        cols[f"{c}_q3"] = stat_dfs["q3"][c.name].to_numpy()
 
     # Add columns to dataset
     for col_name, col_data in cols.items():

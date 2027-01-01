@@ -379,6 +379,7 @@ def network_graphml(root, stem, kind="scale_free", directed=False):
         G.nodes[node]["group"] = int(G.degree[node]) % 4
     for u, v in G.edges():
         G.edges[u, v]["weight"] = float(G.degree[u] * G.degree[v])
+        G.edges[u, v]["name"] = f"{u}-{v}"
     root.mkdir(parents=True, exist_ok=True)
     nx.write_graphml(G, root / f"{stem}.graphml")
 

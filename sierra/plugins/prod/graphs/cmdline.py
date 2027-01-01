@@ -34,10 +34,9 @@ def _build_multistage(cmdline: PluginCmdline) -> PluginCmdline:
              inter-experiment graphs into the logarithmic space.  Mainly useful
              when the batch criteria involves large system sizes, so that the
              plots are more readable.
+
+             See :ref:`plugins/prod/graphs/options` for which graphs this affects.
              """
-        + cmdline.graphs_applicable_doc(
-            [":py:func:`Summary Line <sierra.core.graphs.summary_line.generate>`"]
-        )
         + cmdline.stage_usage_doc([4, 5]),
         action="store_true",
     )
@@ -50,10 +49,9 @@ def _build_multistage(cmdline: PluginCmdline) -> PluginCmdline:
              Mainly useful when the batch criteria xticks have a very large
              numeric range, but only a small set of values within that range, to
              make plots more readable.
+
+             See :ref:`plugins/prod/graphs/options` for which graphs this affects.
              """
-        + cmdline.graphs_applicable_doc(
-            [":py:func:`Summary Line <sierra.core.graphs.summary_line.generate>`"]
-        )
         + cmdline.stage_usage_doc([4, 5]),
         action="store_true",
     )
@@ -64,13 +62,10 @@ def _build_multistage(cmdline: PluginCmdline) -> PluginCmdline:
              Place the set of Y values used to generate intra - and
              inter-experiment graphs into the logarithmic space.  Mainly useful
              when the batch criteria xticks have a very large numeric range, so
-             that the plots are more readable.  """
-        + cmdline.graphs_applicable_doc(
-            [
-                ":py:func:`Summary Line <sierra.core.graphs.summary_line.generate>`",
-                ":py:func:`Stacked Line <sierra.core.graphs.stacked_line.generate>`",
-            ]
-        )
+             that the plots are more readable.
+
+             See :ref:`plugins/prod/graphs/options` for which graphs this affects.
+             """
         + cmdline.stage_usage_doc([4, 5]),
         action="store_true",
     )
@@ -82,20 +77,11 @@ def _build_multistage(cmdline: PluginCmdline) -> PluginCmdline:
              Which of two batch criteria to put on the X axis when comparing
              controllers. Overrides ``primary_axis`` in ``graphs.yaml``.
 
-             0=first criteria.
+             - ``0`` - The first one.
 
-             1=criteria of interest varies across `columns`.
-
-             This option only affects generating graphs from bivariate batch
-             criteria.
+             - ``1`` - The second one.
              """
-        + cmdline.graphs_applicable_doc(
-            [
-                ":py:func:`Heatmap <sierra.core.graphs.heatmap.generate_numeric>`",
-                ":py:func:`Stacked Line <sierra.core.graphs.stacked_line.generate>`",
-            ]
-        )
-        + cmdline.stage_usage_doc([4, 5]),
+        + cmdline.stage_usage_doc([5]),
         default=None,
     )
 
@@ -116,7 +102,7 @@ def _build_multistage(cmdline: PluginCmdline) -> PluginCmdline:
     cmdline.multistage.add_argument(
         "--plot-transpose-graphs",
         help="""
-             Transpose the X, Y axes in generated graphs.  Useful as a general
+             Transpose the X, Y axes in heatmaps.  Useful as a general
              way to tweak graphs for best use of space within a paper.
 
              .. versionchanged:: 1.2.20
@@ -124,10 +110,7 @@ def _build_multistage(cmdline: PluginCmdline) -> PluginCmdline:
                 Renamed from ``--transpose-graphs`` to make its relation to
                 other plotting options clearer.
              """
-        + cmdline.graphs_applicable_doc(
-            [":py:func:`Heatmap <sierra.core.graphs.heatmap.generate_numeric>`"]
-        )
-        + cmdline.stage_usage_doc([4, 5]),
+        + cmdline.stage_usage_doc([4]),
         action="store_true",
     )
     return cmdline

@@ -179,6 +179,7 @@ class TestDispatchTables:
             "spread": "none",
             "graphs_backend": "matplotlib",
             "plot_large_text": False,
+            "plot_transpose_graphs": False,
         }
 
         # stacked_line's builder reaches for engine plumbing to compute xticks;
