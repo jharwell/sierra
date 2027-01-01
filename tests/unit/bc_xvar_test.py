@@ -23,6 +23,7 @@ import pytest
 # Project packages
 from sierra.core.variables import batch_criteria as bc
 from sierra.core.experiment import definition
+from sierra.core.graphs import bcbridge
 
 
 class _StubCriteria(bc.UnivarBatchCriteria):
@@ -175,3 +176,33 @@ class TestSetBatchInputRoot:
         assert x.batch_input_root == new_root
         assert c1.batch_input_root == new_root
         assert c2.batch_input_root == new_root
+
+
+class _GraphableCriteria(_StubCriteria):
+    """A stub with one tick for each experiment name it is given.
+
+    This is what e.g., population_size does.
+    """
+
+    def graph_info(self, cmdopts, batch_output_root=None, legend=None):
+        info = bcbridge.GraphInfo(cmdopts, batch_output_root, legend)
+        info.xticks = list(range(len(legend)))
+        info.xticklabels = legend
+        info.xlabel = self.name
+        return info
+
+
+def test_bivar_graph_info_has_one_tick_per_value():
+    """Not one per experiment in the batch, which would be 6 here."""
+    criteria = bc.XVarBatchCriteria(
+        [_GraphableCriteria("a", 2), _GraphableCriteria("b", 3)]
+    )
+    info = criteria.graph_info({})
+
+    assert (info.xlabel, info.ylabel) == ("a", "b")
+    assert (len(info.xticks), len(info.yticks)) == (2, 3)
+
+    # Must be real experiments
+    assert info.xticklabels == ["c1-exp0+c2-exp0", "c1-exp1+c2-exp0"]
+    assert info.yticklabels == [f"c1-exp0+c2-exp{i}" for i in range(3)]
+    assert set(info.xticklabels + info.yticklabels) <= set(criteria.gen_exp_names())

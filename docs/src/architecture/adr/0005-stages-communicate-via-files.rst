@@ -37,6 +37,9 @@ Consequences
 - Any stage can be re-run by itself, provided that the ones before it ran at
   some point.
 
+- Stages have to be idempotent, as they are expected to be run many times. For
+  plugins this is only a convention; SIERRA can't check it.
+
 - Researchers can take the data after any stage and use it in their own scripts.
 
 - Arguments which determine the batch's path have to be the same in each

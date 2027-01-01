@@ -450,7 +450,8 @@ regenerate all graphs — for example after tweaking graph YAML configuration:
 ``--exp-setup`` is included here because stage 3 uses it to compute the expected
 number of datapoints per run when building statistics. Stages 3 and 4 read from
 ``exp-outputs/`` (written during stage 2) and are safe to re-run any number of
-times without affecting the underlying experimental data.
+times without affecting the underlying experimental data (see
+:ref:`concepts/pipeline/idempotent`).
 
 Stage 5 Examples
 ================
@@ -483,8 +484,7 @@ Compare a single controller across several scenarios it has been run in:
    --things=LowBlockCount.10x10x2,HighBlockCount.10x10x2
 
 SIERRA generates the graphs in the ``inter-scenario`` section of ``graphs.yaml``. The
-controller must have been run with only one batch criteria in each scenario under this
-``--sierra-root``; otherwise the comparison is ambiguous, and is skipped with a warning.
+controller must have been run with the same ``--batch-criteria`` in each scenario.
 
 Controller Comparison
 ---------------------

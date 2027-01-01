@@ -375,7 +375,7 @@ JSONSIM = EngineSpec(
         stage5=(
             "noise_level.0.8.C2 outlier_rate.0.10.C3",
             ("filter.average", "filter.lowpass"),
-            "{c0}+{c1}-cc-graphs",
+            "{c0}+{c1}-cc/steady/template-noise_level.0.8.C2+outlier_rate.0.10.C3",
         ),
         stages=_jsonsim_bivar_stages(),
     ),

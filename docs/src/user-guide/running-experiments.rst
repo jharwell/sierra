@@ -152,9 +152,12 @@ Or to re-run stage 2 only, after fixing a crashed experiment:
 
 Stage N generally requires stage N-1 to have completed successfully — running
 stage 4 against missing stage 3 outputs will crash or produce empty
-graphs. Stages 3 and 4 are idempotent and freely overwrite their own outputs;
-stage 2 is not, and aborts if there are already outputs for an experiment it
-would run. See :ref:`--pipeline <src/reference/cli:sierra---pipeline>` for the full
+graphs.
+
+All stages are idempotent, so you can run any of them again (see
+:ref:`concepts/pipeline/idempotent`). Stages 3-5 freely overwrite their own outputs.
+Stages 1 and 2 abort if they would overwrite anything, unless you pass
+``--exp-overwrite``. See :ref:`--pipeline <src/reference/cli:sierra---pipeline>` for the full
 option reference.
 
 .. _user-guide/running-experiments/partial:

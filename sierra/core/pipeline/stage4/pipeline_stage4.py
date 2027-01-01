@@ -29,7 +29,7 @@ class PipelineStage4:
 
     - Video rendering controlled via YAML config files.
 
-    This stage is idempotent.
+    This stage is idempotent. See :ref:`concepts/pipeline/idempotent`.
 
     Attributes:
         cmdopts: Dictionary of parsed cmdline options.

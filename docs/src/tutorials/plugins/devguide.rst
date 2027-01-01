@@ -99,6 +99,27 @@ multiple use cases.
 Plugins should respect all core SIERRA cmdline arguments, as well as all
 general-purpose arguments for all stages the plugin can be used in.
 
+.. _tutorials/plugins/devguide/idempotent:
+
+Idempotence
+===========
+
+The SIERRA pipeline is idempotent (see :ref:`concepts/pipeline/idempotent`), but only if
+your plugin is too. It is if it:
+
+- Never changes, moves or deletes its inputs; i.e., anything from an earlier stage.
+
+- Replaces its own outputs from last time. If you have to add to a file several times,
+  start with a new one each time the plugin runs.
+
+- Doesn't put the time, a random number or the like in names or contents of outputs. If
+  you need random numbers, use the random seeds which SIERRA generates for each
+  :term:`Experimental Run`.
+
+- Gives the same results in any order, if it does things in parallel.
+
+To check, run the same stages twice, and compare the output directories.
+
 .. _tutorials/plugins/devguide/cmdline:
 
 Extending the SIERRA Cmdline For Your Plugin

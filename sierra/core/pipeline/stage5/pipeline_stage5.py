@@ -20,6 +20,8 @@ import sierra.core.plugin as pm
 class PipelineStage5:
     """Compare generated products across controllers, scenarios, or batch criteria.
 
+    This stage is idempotent. See :ref:`concepts/pipeline/idempotent`.
+
     Attributes:
         cmdopts: Dictionary of parsed cmdline parameters.
 

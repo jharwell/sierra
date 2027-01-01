@@ -21,7 +21,7 @@ import pathlib
 from sierra.core.variables import batch_criteria as bc
 import sierra.core.plugin as pm
 from sierra.core import types, utils, config, storage, batchroot, graphs
-from sierra.plugins.compare.graphs import outputroot, preprocess, namecalc, comparator
+from sierra.plugins.compare.graphs import outputroot, preprocess, comparator
 
 
 class UnivarInterScenarioComparator(comparator.BaseComparator):
@@ -60,12 +60,11 @@ class UnivarInterScenarioComparator(comparator.BaseComparator):
         self,
         controller: str,
         scenarios: list[str],
-        stage5_roots: outputroot.PathSet,
         cmdopts: types.Cmdopts,
         cli_args: argparse.Namespace,
         main_config: types.YAMLDict,
     ) -> None:
-        super().__init__(scenarios, stage5_roots, cmdopts, cli_args, main_config)
+        super().__init__(scenarios, cmdopts, cli_args, main_config)
         self.logger = logging.getLogger(__name__)
         self.controller = controller
 
@@ -76,12 +75,13 @@ class UnivarInterScenarioComparator(comparator.BaseComparator):
         """
         selected = []
         for scenario in self.things:
-            for candidate in (self.project_root / self.controller / scenario).iterdir():
+            path = self.project_root / self.controller / scenario
+            for leaf in self.batches_in(path):
                 root = batchroot.ExpRoot(
                     sierra_root=self.cmdopts["sierra_root"],
                     project=self.cmdopts["project"],
                     controller=self.controller,
-                    leaf=batchroot.ExpRootLeaf.from_name(candidate.name),
+                    leaf=leaf,
                     scenario=scenario,
                 )
                 if root.to_path().exists():
@@ -142,7 +142,9 @@ class UnivarInterScenarioComparator(comparator.BaseComparator):
                 root.scenario,
             )
 
+            stage5_roots = self.output_roots(root, graph["dest"])
             self._gen_csvs(
+                stage5_roots=stage5_roots,
                 criteria=criteria,
                 pathset=pathset,
                 project=self.cli_args.project,
@@ -151,7 +153,7 @@ class UnivarInterScenarioComparator(comparator.BaseComparator):
             )
 
             self._gen_graph(
-                batch_leaf=root.leaf,
+                stage5_roots=stage5_roots,
                 criteria=criteria,
                 cmdopts=cmdopts,
                 batch_output_root=pathset.output_root,
@@ -160,14 +162,14 @@ class UnivarInterScenarioComparator(comparator.BaseComparator):
 
     def _gen_graph(
         self,
-        batch_leaf: batchroot.ExpRootLeaf,
+        stage5_roots: outputroot.PathSet,
         criteria: bc.XVarBatchCriteria,
         cmdopts: types.Cmdopts,
         batch_output_root: pathlib.Path,
         spec: dict,
     ) -> None:
         """Generate graph comparing the specified controller across scenarios."""
-        opath_leaf = namecalc.for_sc(batch_leaf, self.things, spec["dest"], None)
+        opath_leaf = spec["dest"]
         info = criteria.graph_info(cmdopts, batch_output_root=batch_output_root)
 
         # 2026-07-24 [JRH]: No "was it specified?" guard needed: 'include_exp'
@@ -181,12 +183,12 @@ class UnivarInterScenarioComparator(comparator.BaseComparator):
         )
 
         paths = graphs.PathSet(
-            input_root=self.stage5_roots.csv_root,
-            output_root=self.stage5_roots.graph_root,
+            input_root=stage5_roots.csv_root,
+            output_root=stage5_roots.graph_root,
             batchroot=pathlib.Path(
                 self.cmdopts["sierra_root"], self.cmdopts["project"]
             ),
-            model_root=self.stage5_roots.model_root,
+            model_root=stage5_roots.model_root,
         )
 
         graphs.summary_line(
@@ -209,6 +211,7 @@ class UnivarInterScenarioComparator(comparator.BaseComparator):
 
     def _gen_csvs(
         self,
+        stage5_roots: outputroot.PathSet,
         criteria: bc.XVarBatchCriteria,
         pathset: batchroot.PathSet,
         project: str,
@@ -253,12 +256,12 @@ class UnivarInterScenarioComparator(comparator.BaseComparator):
         preparer = preprocess.IntraExpPreparer(
             ipath_stem=pathset.stat_interexp_root,
             ipath_leaf=spec["src"],
-            opath_stem=self.stage5_roots.csv_root,
+            opath_stem=stage5_roots.csv_root,
             criteria=criteria,
             stat_center=self.cmdopts.get("center", "mean"),
             stat_spread=self.cmdopts.get("spread", "none"),
         )
-        opath_leaf = namecalc.for_sc(root.leaf, self.things, spec["dest"], None)
+        opath_leaf = spec["dest"]
 
         preparer.for_sc(
             scenario=root.scenario,
@@ -271,7 +274,7 @@ class UnivarInterScenarioComparator(comparator.BaseComparator):
         # dataframes if they exist, otherwise start new ones. The model file is
         # named after the same leaf as the collated .csv so the graph generator
         # (which reads model_root / (input_stem + .model)) finds it.
-        model_ostem = self.stage5_roots.model_root / opath_leaf
+        model_ostem = stage5_roots.model_root / opath_leaf
 
         model_opath = model_ostem.with_name(
             model_ostem.name + config.MODELS_EXT["model"]

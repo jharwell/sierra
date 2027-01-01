@@ -36,7 +36,10 @@ class GraphInfo:
 
         xticklabels: Labels for the xticks.
 
-        xticks: The x-axis ticks.
+        xticks: The x-axis ticks. Must have one tick per value of the batch
+                criteria on the axis, NOT one per experiment in the batch. The
+                two are only the same for univariate batch criteria. This also
+                applies to ``xticklabels``, ``yticks`` and ``yticklabels``.
 
         yticklabels: Labels for the yticks.
 
@@ -71,14 +74,12 @@ class IGraphable:
 
         Arguments:
 
-           legend: Needed as an optional for bivariate batch
-                   criteria.  When calculating say yticks using criteria2, if
-                   criteria2 uses ``populations()`` in the process,
-                      the criteria's OWN ``gen_exp_dirnames()`` will be used, which
-                      will result in bad directory name calculations.  This can
-                      be overcome by passing the list of exp names to use at
-                      THIS level, which should override the value otherwise
-                      present in :class:`GraphInfo`.
+           legend: Names of the experiments to generate ticks for, one per value
+                   of this criteria. If not `None`, use it instead of this
+                   criteria's own ``gen_exp_names()``, which don't exist as
+                   directories for bivariate batch criteria. This matters if you
+                   need to read the experiment inputs to calculate ticks; e.g.,
+                   with ``populations()``.
         """
         raise NotImplementedError
 

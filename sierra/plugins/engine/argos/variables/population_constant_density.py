@@ -103,12 +103,12 @@ class PopulationConstantDensity(cd.ConstantDensity, bcbridge.IGraphable):
         self,
         cmdopts: types.Cmdopts,
         batch_output_root: tp.Optional[pathlib.Path] = None,
-        exp_names: tp.Optional[list[str]] = None,
+        legend: tp.Optional[list[str]] = None,
     ) -> bcbridge.GraphInfo:
         info = bcbridge.GraphInfo(
             cmdopts,
             batch_output_root,
-            exp_names if exp_names else self.gen_exp_names(),
+            legend if legend else self.gen_exp_names(),
         )
         if info.cmdopts["plot_log_xscale"]:
             info.xlabel = r"$\log_{2}$(Population Size)"
@@ -125,6 +125,8 @@ class PopulationConstantDensity(cd.ConstantDensity, bcbridge.IGraphable):
             info.xticks = [int(math.log2(x)) for x in tmp2]
         elif info.cmdopts["plot_enumerated_xscale"]:
             info.xticks = list(range(0, len(tmp2)))
+        else:
+            info.xticks = tmp2
 
         return info
 

@@ -6,9 +6,9 @@
 """Declarative description of stage-5 comparison outputs.
 
 Stage 5 does not fit the per-experiment ``StageManifest`` model: its outputs are
-not named ``c1-exp{i}`` but by the *pair* being compared, in roots like
-``{a}+{b}-cc-csvs`` / ``-cc-graphs`` / ``-cc-models`` (inter-controller) or
-``{a}+{b}-sc-*`` (inter-scenario). So comparisons get their own small spec here,
+not named ``c1-exp{i}`` but by what is being compared, in roots like
+``{a}+{b}-cc/{scenario}/{leaf}/{csvs,graphs,models}`` (inter-controller) or
+``{a}+{b}-sc/{controller}/{leaf}/...`` (inter-scenario). So comparisons get their own small spec here,
 consumed by ``verify.verify_comparison``.
 
 Adding a comparison (or a new engine's comparison) is a ``ComparisonSpec`` entry
@@ -36,14 +36,23 @@ class ComparisonSpec:
     kind: str
 
     #: The two things being compared, in the order SIERRA names the root
-    #: (``{left}+{right}-{kind}-{artifact}``). Controllers for cc, scenarios for
+    #: (``{left}+{right}-{kind}``). Controllers for cc, scenarios for
     #: sc. ``len`` gives the expected data-column count (+1 for the index).
     things: tp.Tuple[str, ...]
+
+    #: What is the same for all things: the scenario for cc, controller for sc.
+    context: str
+
+    #: Name of the batch root directory of the things being compared.
+    leaf: str
+
+    #: Batch criteria on the X axis. Only for bivariate comparisons.
+    primary_axis: tp.Optional[int] = None
 
     #: The project subdir under SIERRA_ROOT that holds the comparison roots.
     project: str = "projects.sample_argos"
 
-    #: Expected number of files in the ``-{kind}-graphs`` root.
+    #: Expected number of files in the ``graphs`` root.
     n_graphs: tp.Optional[int] = None
 
     #: Maps a filename fragment (e.g. "cc-food-counts") onto the number of data
@@ -54,7 +63,7 @@ class ComparisonSpec:
 
     # ---- model expectations -------------------------------------------------
     #: Maps a model filename fragment onto its expected data-row count. When set,
-    #: the ``-{kind}-models`` root is checked: exactly len(model_rows) ``.model``
+    #: the ``models`` root is checked: exactly len(model_rows) ``.model``
     #: files, each with a matching ``.legend`` and the right row/column shape.
     #: None skips the models root.
     model_rows: tp.Optional[tp.Mapping[str, int]] = None
@@ -65,7 +74,11 @@ class ComparisonSpec:
         ``artifact`` is one of ``csvs`` / ``graphs`` / ``models``.
         """
         pair = "+".join(self.things)
-        return f"{self.project}/{pair}-{self.kind}-{artifact}"
+        axis = "" if self.primary_axis is None else f"primary-axis-{self.primary_axis}/"
+        return (
+            f"{self.project}/{pair}-{self.kind}/{self.context}/{self.leaf}/"
+            f"{axis}{artifact}"
+        )
 
     def n_things(self) -> int:
         return len(self.things)
@@ -79,6 +92,8 @@ JS_AVERAGE = "filter.average"
 JS_LOWPASS = "filter.lowpass"
 JS_STEADY = "steady"
 JS_MOVING = "moving"
+_JS_UNIVAR_LEAF = "template-noise_level.0.8.C5"
+_JS_BIVAR_LEAF = "template-noise_level.0.8.C2+outlier_rate.0.10.C3"
 
 #: Collated output of each kind of comparison -> # rows (one per experiment).
 _JS_ROWS_CC = {"cc-final-error": 5}
@@ -88,6 +103,8 @@ _JS_ROWS_SC = {"sc-final-error": 5}
 JS_CC_UNIVAR = ComparisonSpec(
     kind="cc",
     things=(JS_RAW, JS_LOWPASS),
+    context=JS_STEADY,
+    leaf=_JS_UNIVAR_LEAF,
     project=_JS_PROJECT,
     n_graphs=len(_JS_ROWS_CC),
     measure_rows=_JS_ROWS_CC,
@@ -97,6 +114,8 @@ JS_CC_UNIVAR = ComparisonSpec(
 JS_SC_UNIVAR = ComparisonSpec(
     kind="sc",
     things=(JS_STEADY, JS_MOVING),
+    context=JS_LOWPASS,
+    leaf=_JS_UNIVAR_LEAF,
     project=_JS_PROJECT,
     n_graphs=len(_JS_ROWS_SC),
     measure_rows=_JS_ROWS_SC,
@@ -106,6 +125,8 @@ JS_SC_UNIVAR = ComparisonSpec(
 JS_CC_MODELS = ComparisonSpec(
     kind="cc",
     things=(JS_RAW, JS_LOWPASS),
+    context=JS_STEADY,
+    leaf=_JS_UNIVAR_LEAF,
     project=_JS_PROJECT,
     model_rows=_JS_ROWS_CC,
 )
@@ -114,6 +135,8 @@ JS_CC_MODELS = ComparisonSpec(
 JS_SC_MODELS = ComparisonSpec(
     kind="sc",
     things=(JS_STEADY, JS_MOVING),
+    context=JS_LOWPASS,
+    leaf=_JS_UNIVAR_LEAF,
     project=_JS_PROJECT,
     model_rows=_JS_ROWS_SC,
 )
@@ -124,6 +147,9 @@ JS_CC_BIVAR = {
     axis: ComparisonSpec(
         kind="cc",
         things=(JS_AVERAGE, JS_LOWPASS),
+        context=JS_STEADY,
+        leaf=_JS_BIVAR_LEAF,
+        primary_axis=axis,
         project=_JS_PROJECT,
         n_graphs=n_graphs,
         measure_rows={"cc-final-error": n_rows},

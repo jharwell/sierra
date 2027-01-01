@@ -92,8 +92,9 @@ Step 3: Compare Controllers
 
 - ``--bc-cardinality`` is the number of batch criteria.
 
-The result is in ``filter.raw+filter.average+filter.lowpass-cc-graphs/``, next to
-the directories for each controller. Do the same with ``--scenario=steady``, and
+The result is in
+``filter.raw+filter.average+filter.lowpass-cc/moving/template-noise_level.0.8.C5/graphs/``,
+next to the directories for each controller. Do the same with ``--scenario=steady``, and
 the answer depends on the scenario:
 
 .. list-table::
@@ -108,9 +109,8 @@ the answer depends on the scenario:
           ``--scenario=moving``. With little noise, *not* filtering is best,
           because filters lag behind the signal.
 
-.. NOTE:: The output directory doesn't contain the name of the scenario, so
-          comparing in a second scenario replaces the graphs of the first. Copy
-          them somewhere else first.
+Each scenario has its own directory, so you can look at both. See
+:ref:`user-guide/comparator-usage/outputs` for the full layout.
 
 Step 4: Compare Scenarios
 =========================
@@ -181,12 +181,14 @@ If Something Is Missing
 Stage 5 skips anything it can't compare, and warns about it:
 
 - *"run on multiple selected batch roots"*: A controller has been run with more than
-  one scenario or batch criteria under this ``--sierra-root``. Pass ``--scenario``.
-  If it was run with different batch criteria, use a separate ``--sierra-root``
-  for each.
+  one scenario under this ``--sierra-root``. Pass ``--scenario``. If it was run with
+  more than one ``--expdef-template``, use a separate ``--sierra-root`` for each.
 
-- *"not run on any selected batch roots"*: There are no results for a
-  controller. Check its spelling in ``--things``, and that stage 4 has been run.
+- *"not run on any selected batch roots"*: There are no results for a controller with
+  these batch criteria. Check its spelling in ``--things``, and that
+  ``--batch-criteria`` is the same as in stages 1-4.
+
+- *"No batch experiments to compare"*: The same, but for all of them.
 
 To compare in a way that these graphs don't support, such as in a table, see
 :ref:`tutorials/plugins/compare`.

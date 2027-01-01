@@ -144,13 +144,12 @@ def compare_cc_univar(session):
     Generates the data once (stages 1-2), then renders + verifies every
     center/spread combo by re-running only stages 3-4 and stage 5 into the same
     root. The comparison CSVs are suffix-named per stat (.mean/.stddev/.q1...),
-    so each combo's -cc-csvs/-cc-graphs is cleaned before its render and
+    so each combo's csvs/graphs are cleaned before its render and
     verified immediately after, keeping verify's exact file count per-combo.
     """
     controllers = comparisons.JS_CC_UNIVAR.things
-    pair = "+".join(controllers)
-    cc_csv_root = session.env["SIERRA_ROOT"] / f"{_JSONSIM.project}/{pair}-cc-csvs"
-    cc_graph_root = session.env["SIERRA_ROOT"] / f"{_JSONSIM.project}/{pair}-cc-graphs"
+    cc_csv_root = session.env["SIERRA_ROOT"] / comparisons.JS_CC_UNIVAR.root("csvs")
+    cc_graph_root = session.env["SIERRA_ROOT"] / comparisons.JS_CC_UNIVAR.root("graphs")
 
     # Stat-independent generation, once.
     _run_stage12(session, comparisons.JS_STEADY, controllers)
@@ -191,9 +190,8 @@ def compare_sc_univar(session):
     """
     controllers = [comparisons.JS_LOWPASS]
     scenarios = comparisons.JS_SC_UNIVAR.things
-    pair = "+".join(scenarios)
-    sc_csv_root = session.env["SIERRA_ROOT"] / f"{_JSONSIM.project}/{pair}-sc-csvs"
-    sc_graph_root = session.env["SIERRA_ROOT"] / f"{_JSONSIM.project}/{pair}-sc-graphs"
+    sc_csv_root = session.env["SIERRA_ROOT"] / comparisons.JS_SC_UNIVAR.root("csvs")
+    sc_graph_root = session.env["SIERRA_ROOT"] / comparisons.JS_SC_UNIVAR.root("graphs")
 
     # Stat-independent generation, once, for both scenarios.
     _run_stage12(session, comparisons.JS_STEADY, controllers)
@@ -250,20 +248,15 @@ def compare_cc_bivar(session):
         .set("--plot-transpose-graphs")
         .set("--things", (",").join(controllers))
     )
-    pair = "+".join(controllers)
-    cc_csv_root = session.env["SIERRA_ROOT"] / f"{_JSONSIM.project}/{pair}-cc-csvs"
-    cc_graph_root = session.env["SIERRA_ROOT"] / f"{_JSONSIM.project}/{pair}-cc-graphs"
-
     for axis in [0, 1]:
-        if cc_csv_root.exists():
-            shutil.rmtree(cc_csv_root)
-        if cc_graph_root.exists():
-            shutil.rmtree(cc_graph_root)
-
         session.run(
             *stage5.copy().set("--plot-primary-axis", str(axis)).render(),
             silent=True,
         )
+
+    # Verify after both have run, to check that the second one didn't overwrite
+    # anything of the first one.
+    for axis in [0, 1]:
         verify.verify_comparison(
             comparisons.JS_CC_BIVAR[axis],
             session.env["SIERRA_ROOT"],
@@ -280,7 +273,7 @@ def compare_models(session):
 
     Runs stages 1-4 with the modelrunner so per-experiment model predictions
     exist, then runs both comparisons and checks that the collated
-    ``-cc-models``/``-sc-models`` directories were produced.
+    ``models`` directories were produced.
 
     The inter-controller comparison requires each controller to have been run in
     exactly one scenario (otherwise the comparison is ambiguous), so we generate

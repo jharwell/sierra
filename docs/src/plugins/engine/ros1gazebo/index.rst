@@ -90,3 +90,7 @@ code should use to manage random number generation, if needed, to maximize
 reproducability.  By default SIERRA does not overwrite its generated random
 seeds for each experiment once generated; you can override with
 :ref:`--no-preserve-seeds<src/reference/cli:sierra---preserve-seeds>`.
+
+.. NOTE:: The ``population_size`` batch criteria doesn't use these seeds to place
+          robots. So robots are in different positions each time you run stage 1,
+          which is then not idempotent (see :ref:`concepts/pipeline/idempotent`).

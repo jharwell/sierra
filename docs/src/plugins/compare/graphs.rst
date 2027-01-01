@@ -66,8 +66,8 @@ collated alongside the empirical data and **overlaid on the comparison graph**
 as an additional line per compared thing. This works for both inter-controller
 and inter-scenario comparison, and for univariate batch criteria.
 
-The collated predictions and their legends are written to the ``-cc-models`` /
-``-sc-models`` directory (see the trees below). No extra configuration is
+The collated predictions and their legends are written to the ``models/``
+directory of the comparison (see the trees below). No extra configuration is
 required beyond having run the models in stage 3: the overlay is keyed off the
 comparison graph's ``src``, so a model whose target matches that path is
 picked up automatically. If no matching model output exists, the comparison
@@ -122,18 +122,25 @@ it runs::
 
 
   $HOME/exp
-     |-- d0.CRW+d0.DPO-cc-csvs/
-     |-- d0.CRW+d0.DPO-cc-graphs/
-     |-- d0.CRW+d0.DPO-cc-models/
+  |-- <project>
+      |-- d0.CRW+d0.DPO-cc
+          |-- RN.16x16x2
+              |-- mytemplate-population_size.Log8
+                  |-- csvs
+                  |-- graphs
+                  |-- models
 
-``d0.CRW+d0.DPO-cc-graphs/`` is the directory holding the comparison graphs for
+``graphs/`` is the directory holding the comparison graphs for
 ``d0.CRW`` and ``d0.DPO`` in the selected scenario. Controller names are
 arbitrary for the purposes of stage 5 and entirely depend on the
-project). ``d0.CRW+d0.DPO-cc-csvs/`` are the files used to create the graphs.
-``d0.CRW+d0.DPO-cc-models/`` holds collated model predictions, and is populated
+project). ``csvs/`` are the files used to create the graphs. ``models/`` holds collated model predictions, and is populated
 only when stage-3 inter-experiment models were run for the compared
 measures. When present, these predictions are also **overlaid** on the
 corresponding comparison graphs (see `Model Overlay`_).
+
+With two batch criteria, these are in ``primary-axis-0/`` or ``primary-axis-1/``,
+depending on which one is on the X axis. See
+:ref:`user-guide/comparator-usage/outputs` for the full layout.
 
 Graph YAML Config
 -----------------
@@ -188,18 +195,22 @@ to explain the additions to the experiment tree for stage 5::
 This invocation will cause SIERRA to create the following directory structure as
 it runs::
 
-  $HOME/exp/
-     |-- RN.16x16x2+PL.16x16x2-sc-graphs/
-     |-- RN.16x16x2+PL.16x16x2-sc-csvs/
-     |-- RN.16x16x2+PL.16x16x2-sc-models/
+  $HOME/exp
+  |-- <project>
+      |-- RN.16x16x2+PL.16x16x2-sc
+          |-- d0.DPO
+              |-- mytemplate-population_size.Log8
+                  |-- csvs
+                  |-- graphs
+                  |-- models
 
 
-``RN.16x16x2+PL.16x16x2-sc-graphs/`` is the directory holding the comparison
+``graphs/`` is the directory holding the comparison
 graphs for the single ``--controller`` (here ``d0.DPO``) which was previously
 run on the scenarios ``RN.16x16x2`` and ``PL.16x16x2`` (scenario names are
 arbitrary for the purposes of stage 5 and entirely depend on the
-project). ``RN.16x16x2+PL.16x16x2-sc-csvs/`` are the :term:`Inter-Batch Data`
-files used to create the graphs. ``RN.16x16x2+PL.16x16x2-sc-models/`` holds
+project). ``csvs/`` are the :term:`Inter-Batch Data`
+files used to create the graphs. ``models/`` holds
 collated model predictions, and is populated only when stage-3 inter-experiment
 models were run for the compared measures. When present, these predictions are
 also **overlaid** on the corresponding comparison graphs (see `Model

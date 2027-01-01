@@ -16,6 +16,7 @@ asserts only core behavior, never engine-specific artifacts.
 """
 
 # Core packages
+import hashlib
 import os
 import pathlib
 import shutil
@@ -26,7 +27,7 @@ import nox
 # Project packages
 from tests._framework import engines, verify, env
 from tests._framework.command import SierraCommand
-from sierra.core import batchroot
+from sierra.core import batchroot, config
 
 _ARGOS = engines.ARGOS
 _JSONSIM = engines.REFERENCE_ENGINE
@@ -294,7 +295,75 @@ def core_stage5_univar(session):
     cc_graph_root = (
         pathlib.Path(session.env["SIERRA_ROOT"])
         / _JSONSIM.project
-        / "filter.raw+filter.lowpass-cc-graphs"
+        / "filter.raw+filter.lowpass-cc"
+        / "steady"
+        / f"template-{_JSONSIM.batch_criteria}"
+        / "graphs"
     )
     assert cc_graph_root.is_dir(), f"{cc_graph_root} not created by stage 5"
     assert any(cc_graph_root.iterdir()), f"{cc_graph_root} is empty"
+
+
+def _results(root: pathlib.Path) -> dict[str, str]:
+    """Hash everything which has to be the same if a stage is run again."""
+    hashes = {}
+    for path in root.rglob("*"):
+        rel = path.relative_to(root)
+        if (
+            not path.is_file()
+            # Logs and execution times
+            or "scratch" in rel.parts
+            or rel.parts[-3:-1] == ("statistics", "exec")
+            # Contains sets, which are pickled in an arbitrary order
+            or path.name == config.PICKLE_LEAF
+        ):
+            continue
+        hashes[str(rel)] = hashlib.md5(path.read_bytes()).hexdigest()
+    return hashes
+
+
+@nox.session(python=env.VERSIONS, tags=["core", "presence", "smoke", "grpb"])
+@env.session_setup
+@env.session_teardown
+def core_idempotent(session):
+    """Running the whole pipeline again doesn't change any results."""
+    controllers = ["filter.raw", "filter.lowpass"]
+    root = pathlib.Path(session.env["SIERRA_ROOT"])
+
+    def _run(overwrite):
+        for c in controllers:
+            cmd = (
+                SierraCommand.from_base(session.env[_JSONSIM.base_cmd_env].split())
+                .set("--controller", c)
+                .set("--batch-criteria", _JSONSIM.batch_criteria)
+                .set("--scenario", "steady")
+                .set("--spread", "conf95")
+                .set_multi(
+                    "--proc", ["proc.statistics", "proc.collate", "proc.modelrunner"]
+                )
+                .pipeline(1, 2, 3, 4)
+            )
+            if overwrite:
+                cmd.set("--exp-overwrite")
+            session.run(*cmd.render(), silent=True)
+
+        stage5 = (
+            SierraCommand.from_base(session.env["COVERAGE_CMD"].split())
+            .set("--sierra-root", str(root))
+            .set("--project", _JSONSIM.project)
+            .set("--n-runs", str(_JSONSIM.n_runs))
+            .set("--bc-cardinality", "1")
+            .set("--batch-criteria", _JSONSIM.batch_criteria)
+            .set("--compare", "compare.graphs")
+            .set("--across", "controllers")
+            .set("--spread", "conf95")
+            .set("--things", ",".join(controllers))
+            .pipeline(5)
+        )
+        session.run(*stage5.render(), silent=True)
+        return _results(root)
+
+    first, second = _run(overwrite=False), _run(overwrite=True)
+    assert first, "No results"
+    changed = {k for k in {**first, **second} if first.get(k) != second.get(k)}
+    assert not changed, f"Changed by running again: {sorted(changed)}"

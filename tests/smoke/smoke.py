@@ -23,7 +23,6 @@ Rule of thumb encoded here:
 
 # Core packages
 import pathlib
-import shutil
 
 # 3rd party packages
 import nox
@@ -498,13 +497,9 @@ def core_stage5_bivar(session, engine):
 
     root = pathlib.Path(session.env["SIERRA_ROOT"]) / engine.project
     cc_leaf = cc_leaf_template.format(c0=controllers[0], c1=controllers[1])
-    cc_graph_root = root / cc_leaf
-    cc_csv_root = root / cc_leaf.replace("-cc-graphs", "-cc-csvs")
 
     for axis in (0, 1):
-        for d in (cc_csv_root, cc_graph_root):
-            if d.exists():
-                shutil.rmtree(d)
+        cc_graph_root = root / cc_leaf / f"primary-axis-{axis}" / "graphs"
         cmd = stage5.set("--plot-primary-axis", str(axis)).render()
         session.run(*cmd, silent=True)
         assert cc_graph_root.is_dir(), f"{cc_graph_root} not created (axis={axis})"

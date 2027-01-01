@@ -61,7 +61,8 @@ every stage — inputs, raw outputs, statistics, graphs — goes under
 ``--sierra-root``, organized by project, controller, scenario, and batch
 criteria. The directory names are deterministic, so re-running the same
 invocation always maps to the same path. This is what makes SIERRA
-reproducible: the full provenance of any result is encoded in its path.
+reproducible: the full provenance of any result is encoded in its path. Running any
+stage again gives the same results (see :ref:`concepts/pipeline/idempotent`).
 
 **Dataflow** describes the transformations between stages. The key distinction
 is scope: stage 3 operates at the level of *experimental runs* (reducing N runs

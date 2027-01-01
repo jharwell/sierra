@@ -15,6 +15,28 @@ reference, here is the high-level view of the pipeline:
    areas of further extensibility and customization via new plugins. “Host
    machine” indicates the machine SIERRA was invoked on.
 
+.. _concepts/pipeline/idempotent:
+
+Running Stages Again
+====================
+
+Every stage is idempotent: running it again with the same arguments and inputs gives
+the same results. So you can run any part of the pipeline as often as you like.
+Stages 1 and 2 refuse to do so without ``--exp-overwrite``, to protect your data (see
+:ref:`arch/adr/0004`).
+
+This is only true if the plugins you use are well-behaved (see
+:ref:`tutorials/plugins/devguide/idempotent`), and:
+
+- Stage 1 uses the same random seeds again. It doesn't if you pass
+  ``--no-preserve-seeds`` or change ``--n-runs``.
+
+- Stage 2 runs something which always gives the same outputs for the same random seed.
+  Real robots don't.
+
+Logs and execution times are different each time.
+
+
 
 Stage 1: Experiment Generation
 ==============================

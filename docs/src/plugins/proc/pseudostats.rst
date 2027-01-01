@@ -61,7 +61,8 @@ Cmdline Interface
 
 .. WARNING:: If you use ``--dataop=move``, all of your experimental data will be
              moved from its original output directories to
-             ``<batchroot>/statistics``! This will break stage 3 idempotency.
+             ``<batchroot>/statistics``! This breaks stage 3
+             idempotency (see :ref:`concepts/pipeline/idempotent`).
 
 Configuration
 -------------

@@ -18,42 +18,39 @@ import pathlib
 # Project packages
 from sierra.core.variables import batch_criteria as bc
 from sierra.core import types, utils, config, storage, batchroot, graphs
-from sierra.plugins.compare.graphs import namecalc, preprocess, outputroot, comparator
+from sierra.plugins.compare.graphs import preprocess, outputroot, comparator
 
 
 class BaseInterControllerComparator(comparator.BaseComparator):
     def __init__(
         self,
         controllers: list[str],
-        stage5_roots: outputroot.PathSet,
         cmdopts: types.Cmdopts,
         cli_args: argparse.Namespace,
         main_config: types.YAMLDict,
     ) -> None:
-        super().__init__(controllers, stage5_roots, cmdopts, cli_args, main_config)
+        super().__init__(controllers, cmdopts, cli_args, main_config)
         self.logger = logging.getLogger(__name__)
 
     def exp_select(self) -> list[batchroot.ExpRoot]:
         """Determine if a controller can be included in the comparison for a scenario."""
-        # Obtain the raw list of batch experiments to use. We can just take the
-        # scenario list of the first THING, because we have already checked that
-        # all things were executed in the same context, and if there were any
-        # warnings which will cause crashes at this stage, the user will have
-        # been warned.
+        # To be comparable, all controllers must have been run on the same batch
+        # experiment in the same scenario, so we can take both from the first
+        # one. If another controller hasn't been run on it, compare() warns.
         selected = []
         for controller in self.things:
-            for scenario in (self.project_root / self.things[0]).iterdir():
+            for scenario in (self.project_root / self.things[0]).glob("*"):
                 # A controller can have been run in several scenarios; if the
                 # user named one, only compare within that one.
                 if self.cmdopts.get("scenario") not in (None, scenario.name):
                     continue
 
-                for candidate in scenario.iterdir():
+                for leaf in self.batches_in(scenario):
                     root = batchroot.ExpRoot(
                         sierra_root=self.cmdopts["sierra_root"],
                         project=self.cmdopts["project"],
                         controller=controller,
-                        leaf=batchroot.ExpRootLeaf.from_name(candidate.name),
+                        leaf=leaf,
                         scenario=scenario.name,
                     )
                     if root.to_path().exists():
@@ -73,8 +70,6 @@ class UnivarInterControllerComparator(BaseInterControllerComparator):
     Attributes:
         controllers: List of controller names to compare.
 
-        stage5_roots: Set of directory paths for stage 5 file generation.
-
         cmdopts: Dictionary of parsed cmdline parameters.
 
         cli_args: :class:`argparse` object containing the cmdline
@@ -91,12 +86,11 @@ class UnivarInterControllerComparator(BaseInterControllerComparator):
     def __init__(
         self,
         controllers: list[str],
-        stage5_roots: outputroot.PathSet,
         cmdopts: types.Cmdopts,
         cli_args: argparse.Namespace,
         main_config: types.YAMLDict,
     ) -> None:
-        super().__init__(controllers, stage5_roots, cmdopts, cli_args, main_config)
+        super().__init__(controllers, cmdopts, cli_args, main_config)
 
     def compare(
         self,
@@ -157,7 +151,7 @@ class UnivarInterControllerComparator(BaseInterControllerComparator):
             # We incrementally generate the CSV, adding a new column for each
             # controller as we iterate.
             self._accum_csv(
-                batch_leaf=root.leaf,
+                stage5_roots=self.output_roots(root, graph["dest"]),
                 criteria=criteria,
                 pathset=pathset,
                 controller=controller,
@@ -195,7 +189,7 @@ class UnivarInterControllerComparator(BaseInterControllerComparator):
             ref_root.scenario,
         )
         self._gen_graph(
-            batch_leaf=ref_root.leaf,
+            stage5_roots=self.output_roots(ref_root, graph["dest"]),
             criteria=ref_criteria,
             cmdopts=cmdopts,
             batch_output_root=ref_pathset.output_root,
@@ -204,7 +198,7 @@ class UnivarInterControllerComparator(BaseInterControllerComparator):
 
     def _accum_csv(
         self,
-        batch_leaf: batchroot.ExpRootLeaf,
+        stage5_roots: outputroot.PathSet,
         criteria: bc.XVarBatchCriteria,
         pathset: batchroot.PathSet,
         controller: str,
@@ -233,12 +227,12 @@ class UnivarInterControllerComparator(BaseInterControllerComparator):
         preparer = preprocess.IntraExpPreparer(
             ipath_stem=pathset.stat_interexp_root,
             ipath_leaf=spec["src"],
-            opath_stem=self.stage5_roots.csv_root,
+            opath_stem=stage5_roots.csv_root,
             criteria=criteria,
             stat_center=self.cmdopts.get("center", "mean"),
             stat_spread=self.cmdopts.get("spread", "none"),
         )
-        opath_leaf = namecalc.for_cc(batch_leaf, spec["dest"], None)
+        opath_leaf = spec["dest"]
         preparer.for_cc(
             controller=controller,
             opath_leaf=opath_leaf,
@@ -250,7 +244,7 @@ class UnivarInterControllerComparator(BaseInterControllerComparator):
         # dataframes if they exist, otherwise start new ones. The model file is
         # named after the same leaf as the collated .csv so the graph generator
         # (which reads model_root / (input_stem + .model)) finds it.
-        model_ostem = self.stage5_roots.model_root / opath_leaf
+        model_ostem = stage5_roots.model_root / opath_leaf
         model_opath = model_ostem.with_name(
             model_ostem.name + config.MODELS_EXT["model"]
         )
@@ -292,14 +286,14 @@ class UnivarInterControllerComparator(BaseInterControllerComparator):
 
     def _gen_graph(
         self,
-        batch_leaf: batchroot.ExpRootLeaf,
+        stage5_roots: outputroot.PathSet,
         criteria: bc.XVarBatchCriteria,
         cmdopts: types.Cmdopts,
         batch_output_root: pathlib.Path,
         spec: dict,
     ) -> None:
         """Generate a graph comparing the specified controllers within a scenario."""
-        opath_leaf = namecalc.for_cc(batch_leaf, spec["dest"], None)
+        opath_leaf = spec["dest"]
 
         info = criteria.graph_info(cmdopts, batch_output_root=batch_output_root)
 
@@ -311,12 +305,12 @@ class UnivarInterControllerComparator(BaseInterControllerComparator):
         )
 
         paths = graphs.PathSet(
-            input_root=self.stage5_roots.csv_root,
-            output_root=self.stage5_roots.graph_root,
+            input_root=stage5_roots.csv_root,
+            output_root=stage5_roots.graph_root,
             batchroot=pathlib.Path(
                 self.cmdopts["sierra_root"], self.cmdopts["project"]
             ),
-            model_root=self.stage5_roots.model_root,
+            model_root=stage5_roots.model_root,
         )
 
         graphs.summary_line(
@@ -365,12 +359,11 @@ class BivarInterControllerComparator(BaseInterControllerComparator):
     def __init__(
         self,
         controllers: list[str],
-        stage5_roots: outputroot.PathSet,
         cmdopts: types.Cmdopts,
         cli_args: argparse.Namespace,
         main_config: types.YAMLDict,
     ) -> None:
-        super().__init__(controllers, stage5_roots, cmdopts, cli_args, main_config)
+        super().__init__(controllers, cmdopts, cli_args, main_config)
 
     def compare(
         self,
@@ -438,7 +431,9 @@ class BivarInterControllerComparator(BaseInterControllerComparator):
                     criteria=criteria,
                     pathset=pathset,
                     controller=controller,
-                    batch_leaf=root.leaf,
+                    stage5_roots=self.output_roots(
+                        root, graph["dest"], graph["primary_axis"]
+                    ),
                     spec=graph,
                 )
                 processed.append(controller)
@@ -474,7 +469,9 @@ class BivarInterControllerComparator(BaseInterControllerComparator):
                 ref_root.scenario,
             )
             self._gen_graphs_1d(
-                batch_leaf=ref_root.leaf,
+                stage5_roots=self.output_roots(
+                    ref_root, graph["dest"], graph["primary_axis"]
+                ),
                 criteria=ref_criteria,
                 cmdopts=cmdopts,
                 pathset=ref_pathset,
@@ -490,7 +487,7 @@ class BivarInterControllerComparator(BaseInterControllerComparator):
         cmdopts: types.Cmdopts,
         pathset: batchroot.PathSet,
         criteria: bc.XVarBatchCriteria,
-        batch_leaf: batchroot.ExpRootLeaf,
+        stage5_roots: outputroot.PathSet,
         controller: str,
         spec: dict[str, tp.Any],
     ) -> None:
@@ -527,7 +524,7 @@ class BivarInterControllerComparator(BaseInterControllerComparator):
         preparer = preprocess.IntraExpPreparer(
             ipath_stem=pathset.stat_interexp_root,
             ipath_leaf=spec["src"],
-            opath_stem=self.stage5_roots.csv_root,
+            opath_stem=stage5_roots.csv_root,
             criteria=criteria,
             stat_center=self.cmdopts.get("center", "mean"),
             stat_spread=self.cmdopts.get("spread", "none"),
@@ -535,7 +532,7 @@ class BivarInterControllerComparator(BaseInterControllerComparator):
         for i, exp_names in enumerate(_slices(criteria, spec["primary_axis"])):
             preparer.for_cc(
                 controller,
-                opath_leaf=namecalc.for_cc(batch_leaf, spec["dest"], [i]),
+                opath_leaf=_slice_leaf(spec["dest"], i),
                 index=spec["index"],
                 include_exp=spec["include_exp"],
                 exp_names=exp_names,
@@ -543,7 +540,7 @@ class BivarInterControllerComparator(BaseInterControllerComparator):
 
     def _gen_graphs_1d(
         self,
-        batch_leaf: batchroot.ExpRootLeaf,
+        stage5_roots: outputroot.PathSet,
         criteria: bc.XVarBatchCriteria,
         pathset: batchroot.PathSet,
         cmdopts: types.Cmdopts,
@@ -562,35 +559,17 @@ class BivarInterControllerComparator(BaseInterControllerComparator):
         # for the univariate comparators, so there is no collated .model file
         # for these graphs to read.
         paths = graphs.PathSet(
-            input_root=self.stage5_roots.csv_root,
-            output_root=self.stage5_roots.graph_root,
+            input_root=stage5_roots.csv_root,
+            output_root=stage5_roots.graph_root,
             batchroot=pathlib.Path(
                 self.cmdopts["sierra_root"], self.cmdopts["project"]
             ),
             model_root=None,
         )
 
-        all_names = criteria.gen_exp_names()
-        slices = _slices(criteria, spec["primary_axis"])
-
-        for i, exp_names in enumerate(slices):
-            # This graph only has the experiments in one slice, e.g., 2 of the 6
-            # in a 2x3 batch. Some batch criteria return one tick per value (2),
-            # which can be used directly. Others return one per experiment in the
-            # whole batch (6), so pick out those for the experiments in the slice.
-            ticks, labels, fixed = list(xticks), list(xticklabels), list(fixed_labels)
-            in_slice = [all_names.index(name) for name in exp_names]
-            if len(ticks) == len(all_names) != len(exp_names):
-                ticks = [ticks[j] for j in in_slice]
-            if len(labels) == len(all_names) != len(exp_names):
-                labels = [labels[j] for j in in_slice]
-            fixed_value = (
-                fixed[in_slice[0]]
-                if len(fixed) == len(all_names) != len(slices)
-                else fixed[i]
-            )
-
-            opath_leaf = namecalc.for_cc(batch_leaf, spec["dest"], [i])
+        # One graph for each value of the criteria which is not on the X axis
+        for i, fixed_value in enumerate(fixed_labels):
+            opath_leaf = _slice_leaf(spec["dest"], i)
             graphs.summary_line(
                 pathset=paths,
                 input_stem=opath_leaf,
@@ -603,15 +582,20 @@ class BivarInterControllerComparator(BaseInterControllerComparator):
                 ylabel=spec["label"],
                 backend=cmdopts["graphs_backend"],
                 xticks=utils.exp_include_filter(
-                    spec["include_exp"], ticks, len(exp_names)
+                    spec["include_exp"], xticks, len(xticks)
                 ),
                 xticklabels=utils.exp_include_filter(
-                    spec["include_exp"], labels, len(exp_names)
+                    spec["include_exp"], xticklabels, len(xticklabels)
                 ),
                 legend=spec["legend"],
                 logyscale=cmdopts["plot_log_yscale"],
                 large_text=cmdopts["plot_large_text"],
             )
+
+
+def _slice_leaf(dest: str, i: int) -> str:
+    """Name of the files for the i-th value of the criteria not on the X axis."""
+    return f"{dest}_{i}"
 
 
 def _slices(criteria: bc.XVarBatchCriteria, primary_axis: int) -> list[list[str]]:

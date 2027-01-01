@@ -25,25 +25,37 @@ Every batch experiment in the comparison must have a populated
 not abort. If stage 5 produces fewer graphs than expected, missing
 ``stat_interexp`` directories are the most common cause.
 
-For two experiments to be comparable they must have been run with the same
-batch criteria. SIERRA checks this pairwise and issues warnings for
-mismatches, but continues. Graphs generated from mismatched criteria will
-have incorrect axis labels.
+Stage 5 only compares batches which were run with exactly the ``--batch-criteria``
+you pass, in the same order. Batches with other criteria under the same
+``--sierra-root`` are ignored. If one of the things to compare has no batch with
+those criteria, SIERRA warns and leaves it out.
 
 .. _user-guide/comparator-usage/outputs:
 
 Output Location
 ===============
 
-Stage 5 writes graphs and intermediate CSVs into the project root
-(``<sierra-root>/<project>/``), in directories named after the compared
-things:
+Each comparison has its own directory in ``<sierra-root>/<project>/``, named after
+what is compared:
 
-- Controller comparisons: ``<c1>+<c2>+...-cc-graphs/`` and
-  ``<c1>+<c2>+...-cc-csvs/``
-- Scenario comparisons: ``<s1>+<s2>+...-sc-graphs/`` and
-  ``<s1>+<s2>+...-sc-csvs/``
+- Controller comparisons:
+  ``<c1>+<c2>+...-cc/<scenario>/<template>-<criteria>/``
 
-Because the directory name encodes the compared set, re-running stage 5 with
-a different ``--things`` list writes to a different directory and does not
-overwrite previous results.
+- Scenario comparisons:
+  ``<s1>+<s2>+...-sc/<controller>/<template>-<criteria>/``
+
+With two batch criteria there is one more level for the one on the X axis:
+``primary-axis-0/`` or ``primary-axis-1/``. Inside are:
+
+- ``graphs/`` - The comparison graphs.
+
+- ``csvs/`` - The data in the graphs.
+
+- ``models/`` - Model predictions, if there are any.
+
+So comparing something else doesn't overwrite earlier comparisons. Changing only
+how it is shown does; e.g., with ``--spread`` or ``--plot-log-yscale``. See
+:ref:`arch/adr/0006` for why.
+
+Running the same comparison again gives the same results (see
+:ref:`concepts/pipeline/idempotent`).

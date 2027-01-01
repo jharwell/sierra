@@ -139,7 +139,9 @@ SIERRA is built around three design goals:
 
 - **Reproducibility** — every result is fully described by its path on disk,
   which encodes the project, controller, scenario, and batch criteria used to
-  produce it. Re-running the same invocation always produces the same layout.
+  produce it. Every stage is idempotent: re-running the same invocation
+  always produces the same layout and results, as long as the plugins you use are
+  well-behaved.
 
 - **Automation** — experiment generation, execution, post-processing, and
   product generation are handled by the pipeline; no scripting required.

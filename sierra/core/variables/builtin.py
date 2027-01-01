@@ -66,7 +66,7 @@ class MonteCarlo(bc.UnivarBatchCriteria, bcbridge.IGraphable):
 
         assert info.legend is not None
         info.xticks = list(range(0, len(info.legend)))
-        info.xticklabels = info.legend
+        info.xticklabels = [f"exp{i}" for i in info.xticks]
         info.xlabel = "Experiment"
         return info
 

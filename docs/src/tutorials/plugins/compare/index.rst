@@ -181,6 +181,6 @@ using a filter even though it lags behind the signal.
 Next Steps
 ==========
 
-:class:`~sierra.plugins.compare.graphs.comparator.BaseComparator` checks that things can
-be compared before comparing them, which you may want to reuse if your plugin is more
+:class:`~sierra.plugins.compare.graphs.comparator.BaseComparator` finds the batches to
+compare before comparing them, which you may want to reuse if your plugin is more
 complicated than this.

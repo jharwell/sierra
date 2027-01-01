@@ -7,22 +7,31 @@
 Utility module for functionality for managing all the paths used in stage5.
 """
 # Core packages
-import pathlib
 import typing as tp
 
 # 3rd party packages
 
 # Project packages
-from sierra.core import types
+from sierra.core import batchroot
 
 
 class PathSet:
     """
-    The set of filesystem paths used during stage 5.
+    The set of filesystem paths used for one comparison graph during stage 5.
 
-    Collected here in the interest of DRY.
+    As with batch experiments, each argument which selects *what* is compared is
+    in the path, so that comparisons with different arguments don't overwrite
+    each other::
+
+      <sierra_root>/<project>/<controllers>-cc/<scenario>/<template>-<criteria>/
+      <sierra_root>/<project>/<scenarios>-sc/<controller>/<template>-<criteria>/
+
+    With two batch criteria there is another level below that for the primary
+    axis.
 
     Attributes:
+        root: The path which the other ones are in.
+
         graph_root: The path where all graphs will be created.
 
         csv_root: The path where all collated CSVs will be stored.
@@ -33,63 +42,39 @@ class PathSet:
 
     def __init__(
         self,
-        cmdopts: types.Cmdopts,
-        controllers: tp.Optional[list[str]],
-        scenarios: tp.Optional[list[str]],
+        across: str,
+        things: list[str],
+        batch: batchroot.ExpRoot,
+        primary_axis: tp.Optional[int] = None,
     ) -> None:
-        assert not (controllers and scenarios)
+        """Calculate paths.
 
-        # Exactly one of controllers/scenarios is populated (enforced above and
-        # by the stage-5 dispatch), so all three roots are always assigned by
-        # one of the branches below. Declared here so consumers see concrete,
-        # non-Optional paths.
-        self.graph_root: pathlib.Path
-        self.csv_root: pathlib.Path
-        self.model_root: pathlib.Path
+        Args:
+            across: The value of ``--across``.
 
-        # We add the controller list to the directory path for the .csv
-        # and graph directories so that multiple runs of stage5 with
-        # different controller sets do not overwrite each other
-        # (i.e. make stage5 more idempotent).
-        if controllers:
-            self.graph_root = pathlib.Path(
-                cmdopts["sierra_root"],
-                cmdopts["project"],
-                "+".join(controllers) + "-cc-graphs",
-            ).resolve()
+            things: The things which are compared.
 
-            self.csv_root = pathlib.Path(
-                cmdopts["sierra_root"],
-                cmdopts["project"],
-                "+".join(controllers) + "-cc-csvs",
-            ).resolve()
+            batch: Any of the compared batch experiments.
 
-            self.model_root = pathlib.Path(
-                cmdopts["sierra_root"],
-                cmdopts["project"],
-                "+".join(controllers) + "-cc-models",
-            ).resolve()
+            primary_axis: Index of the batch criteria on the X axis. `None` if
+                          there is only one.
+        """
+        # What is compared, and what is the same for all of them
+        if across == "controllers":
+            compared, context = "+".join(things) + "-cc", batch.scenario
+        else:
+            compared, context = "+".join(things) + "-sc", batch.controller
 
-        if scenarios:
-            # We add the scenario list to the directory path for the .csv
-            # and graph directories so that multiple runs of stage5 with
-            # different scenario sets do not overwrite each other (i.e. make
-            # stage5 idempotent).
-            self.graph_root = pathlib.Path(
-                cmdopts["sierra_root"],
-                cmdopts["project"],
-                "+".join(scenarios) + "-sc-graphs",
-            ).resolve()
-            self.csv_root = pathlib.Path(
-                cmdopts["sierra_root"],
-                cmdopts["project"],
-                "+".join(scenarios) + "-sc-csvs",
-            ).resolve()
-            self.model_root = pathlib.Path(
-                cmdopts["sierra_root"],
-                cmdopts["project"],
-                "+".join(scenarios) + "-sc-models",
-            ).resolve()
+        self.root = (
+            batch.sierra_root / batch.project / compared / context
+        ) / batch.leaf.to_path()
+
+        if primary_axis is not None:
+            self.root /= f"primary-axis-{primary_axis}"
+
+        self.graph_root = self.root / "graphs"
+        self.csv_root = self.root / "csvs"
+        self.model_root = self.root / "models"
 
 
 __all__ = ["PathSet"]

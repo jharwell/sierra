@@ -24,7 +24,8 @@ class PipelineStage2:
     hosts is used to actually execute experiments in the selected execution
     environment.
 
-    This stage is *NOT* idempotent, for obvious reasons.
+    This stage is idempotent if the engine is deterministic for a given random
+    seed. See :ref:`concepts/pipeline/idempotent`.
 
     """
 

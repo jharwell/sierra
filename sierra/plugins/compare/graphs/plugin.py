@@ -14,9 +14,8 @@ import argparse
 # 3rd party packages
 
 # Project packages
-from sierra.core import types, utils
+from sierra.core import types
 from sierra.core.graphs import gconfig
-from sierra.plugins.compare.graphs import outputroot
 from sierra.plugins.compare.graphs import inter_controller as intercc
 from sierra.plugins.compare.graphs import inter_scenario as intersc
 
@@ -28,17 +27,6 @@ def proc_exps(
     cmdopts: types.Cmdopts,
     cli_args: argparse.Namespace,
 ) -> None:
-    stage5_roots = outputroot.PathSet(
-        cmdopts,
-        cmdopts["things"].split(",") if cmdopts["across"] == "controllers" else None,
-        cmdopts["things"].split(",") if cmdopts["across"] == "scenarios" else None,
-    )
-
-    # Create directories for .csv files, graphs, and collated models
-    utils.dir_create_checked(stage5_roots.graph_root, True)
-    utils.dir_create_checked(stage5_roots.csv_root, True)
-    utils.dir_create_checked(stage5_roots.model_root, True)
-
     assert (
         cmdopts["bc_cardinality"] <= 2
     ), "This plugin only supports batch criteria with cardinality <=2, have {}".format(
@@ -48,9 +36,9 @@ def proc_exps(
     graphs_config = gconfig.load(cmdopts)
 
     if cmdopts["across"] == "controllers":
-        _run_cc(main_config, cmdopts, cli_args, stage5_roots, graphs_config)
+        _run_cc(main_config, cmdopts, cli_args, graphs_config)
     elif cmdopts["across"] == "scenarios":
-        _run_sc(main_config, cmdopts, cli_args, stage5_roots, graphs_config)
+        _run_sc(main_config, cmdopts, cli_args, graphs_config)
     elif cmdopts["across"] == "criterias":
         raise RuntimeError("Inter-criteria comparison not implemented yet!")
 
@@ -66,7 +54,6 @@ def _run_cc(
     main_config: types.YAMLDict,
     cmdopts: types.Cmdopts,
     cli_args: argparse.Namespace,
-    stage5_roots: outputroot.PathSet,
     graphs_config: types.YAMLDict,
 ) -> None:
     controllers = cmdopts["things"].split(",")
@@ -76,7 +63,6 @@ def _run_cc(
     if cmdopts["bc_cardinality"] == 1:
         univar = intercc.UnivarInterControllerComparator(
             controllers,
-            stage5_roots,
             cmdopts,
             cli_args,
             main_config,
@@ -86,7 +72,6 @@ def _run_cc(
     elif cmdopts["bc_cardinality"] == 2:
         bivar = intercc.BivarInterControllerComparator(
             controllers,
-            stage5_roots,
             cmdopts,
             cli_args,
             main_config,
@@ -100,7 +85,6 @@ def _run_sc(
     main_config: types.YAMLDict,
     cmdopts: types.Cmdopts,
     cli_args: argparse.Namespace,
-    stage5_roots: outputroot.PathSet,
     graphs_config: types.YAMLDict,
 ) -> None:
     scenarios = cmdopts["things"].split(",")
@@ -119,7 +103,6 @@ def _run_sc(
     comparator = intersc.UnivarInterScenarioComparator(
         controller,
         scenarios,
-        stage5_roots,
         cmdopts,
         cli_args,
         main_config,

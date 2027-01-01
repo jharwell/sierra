@@ -546,8 +546,8 @@ def verify_comparison(
 
     Which parts run is driven by what the spec declares:
 
-    * ``spec.n_graphs`` set   -> check the ``-{kind}-graphs`` file count.
-    * ``spec.model_rows`` set -> check the ``-{kind}-models`` root.
+    * ``spec.n_graphs`` set   -> check the ``graphs`` file count.
+    * ``spec.model_rows`` set -> check the ``models`` root.
 
     ``graph_root_override`` lets the bivariate caller (which rebuilds the graph
     root per primary-axis and checks it each time) point at an explicit dir;

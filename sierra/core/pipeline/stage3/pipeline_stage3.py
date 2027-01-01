@@ -32,7 +32,7 @@ class PipelineStage3:
         - Generating image files from project metric collection for later use in
           video rendering in stage 4.
 
-    This stage is idempotent.
+    This stage is idempotent. See :ref:`concepts/pipeline/idempotent`.
     """
 
     def __init__(

@@ -509,10 +509,13 @@ class XVarBatchCriteria(
             info.legend = info1.legend
 
         elif self.cardinality() == 2:
-            c1_xnames = [f"c1-exp{i}" for i in range(0, self.criterias[0].n_exp())]
-            xnames = [d for d in self.gen_exp_names() if any(x in d for x in c1_xnames)]
-            c2_ynames = [f"c2-exp{i}" for i in range(0, self.criterias[1].n_exp())]
-            ynames = [d for d in self.gen_exp_names() if any(y in d for y in c2_ynames)]
+            # Each axis has one tick per value of its criteria, so each criteria
+            # gets one experiment per value: those where the other criteria has
+            # its first value. They have to be names of real experiments, because
+            # some criteria read the experiment inputs to calculate their ticks.
+            n_x, n_y = (c.n_exp() for c in self.criterias)
+            xnames = [f"c1-exp{i}+c2-exp0" for i in range(0, n_x)]
+            ynames = [f"c1-exp0+c2-exp{i}" for i in range(0, n_y)]
 
             info1 = self.criterias[0].graph_info(
                 cmdopts, legend=xnames, batch_output_root=batch_output_root

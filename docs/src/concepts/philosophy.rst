@@ -73,6 +73,8 @@ Several decisions make this possible:
 
 - Stages pass data to each other only through files. See :ref:`arch/adr/0005`.
 
+- Running a stage again gives the same results. See :ref:`concepts/pipeline/idempotent`.
+
 - Output directories have readable names, so you can inspect, copy, or hand off
   data at any stage. See :ref:`arch/adr/0006`.
 
