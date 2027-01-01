@@ -207,7 +207,7 @@ class Regen:
                 f"could not import sierra.core.batchroot ({e}). "
                 "Is the SIERRA env active?"
             )
-        self._batchroot = batchroot
+        self.batchroot = batchroot
 
     # -- stage selection ---------------------------------------------------
     def pipeline_stages(self, backend: str) -> tp.List[str]:
@@ -229,7 +229,7 @@ class Regen:
             expdef_template=str(proj.template_path(self.args.sample_root)),
             batch_criteria=[proj.criteria],
         )
-        pathset = self._batchroot.from_cmdline(ns)
+        pathset = self.batchroot.from_cmdline(ns)
         return pathset.graph_root, pathset.graph_interexp_root
 
     # -- bokeh guard -------------------------------------------------------
