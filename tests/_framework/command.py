@@ -24,17 +24,17 @@ class SierraCommand:
     per-test flags on top by name.
     """
 
-    _argv: tp.List[str]
-    _flags: tp.Dict[str, tp.Optional[str]] = dataclasses.field(default_factory=dict)
+    argv: tp.List[str]
+    flags: tp.Dict[str, tp.Optional[str]] = dataclasses.field(default_factory=dict)
     #: Flags whose value is a space-separated list rendered as ``--flag a b c``
     #: (SIERRA's ``nargs='+'`` style), e.g. ``--pipeline 1 2 3`` or
-    #: ``--proc proc.statistics proc.collate``. Kept separate from ``_flags`` so
+    #: ``--proc proc.statistics proc.collate``. Kept separate from ``flags`` so
     #: render() knows to emit ``--flag v1 v2`` rather than ``--flag=v1 v2``.
-    _multi: tp.Dict[str, tp.Tuple[str, ...]] = dataclasses.field(default_factory=dict)
+    multi: tp.Dict[str, tp.Tuple[str, ...]] = dataclasses.field(default_factory=dict)
 
     @classmethod
     def from_base(cls, base_argv: tp.Sequence[str]) -> "SierraCommand":
-        return cls(_argv=list(base_argv))
+        return cls(argv=list(base_argv))
 
     def copy(self) -> "SierraCommand":
         """Fork an independent builder from this one.
@@ -46,15 +46,15 @@ class SierraCommand:
         flag dict so ``base.copy().set(...)`` never disturbs ``base``.
         """
         return SierraCommand(
-            _argv=list(self._argv),
-            _flags=dict(self._flags),
-            _multi=dict(self._multi),
+            argv=list(self.argv),
+            flags=dict(self.flags),
+            multi=dict(self.multi),
         )
 
     def set(self, flag: str, value: tp.Optional[str] = None) -> "SierraCommand":
         """Set/override ``--flag`` or ``--flag=value`` by name."""
-        self._flags[flag] = value
-        self._multi.pop(flag, None)
+        self.flags[flag] = value
+        self.multi.pop(flag, None)
         return self
 
     def set_multi(self, flag: str, values: tp.Sequence[str]) -> "SierraCommand":
@@ -64,14 +64,14 @@ class SierraCommand:
         ``=value`` (e.g. ``--proc proc.statistics proc.collate``). Overrides any
         prior single/multi setting of the same flag.
         """
-        self._multi[flag] = tuple(values)
-        self._flags.pop(flag, None)
+        self.multi[flag] = tuple(values)
+        self.flags.pop(flag, None)
         return self
 
     def remove(self, flag: str) -> "SierraCommand":
         """Drop a flag entirely."""
-        self._flags[flag] = _REMOVED
-        self._multi.pop(flag, None)
+        self.flags[flag] = _REMOVED
+        self.multi.pop(flag, None)
         return self
 
     def pipeline(self, *stages: int) -> "SierraCommand":
@@ -79,10 +79,10 @@ class SierraCommand:
 
     def render(self) -> tp.List[str]:
         """Produce the final argv, base flags overlaid by explicit ones."""
-        out = list(self._argv)
+        out = list(self.argv)
 
         # Single-value / boolean / removed flags.
-        for flag, value in self._flags.items():
+        for flag, value in self.flags.items():
             out = [a for a in out if not a.split("=", 1)[0] == flag]
             if value is _REMOVED:
                 continue
@@ -93,7 +93,7 @@ class SierraCommand:
 
         # Multi-value (nargs='+') flags: --flag v1 v2 v3. Also strip any
         # ``--flag=...`` form the base cmd may have carried.
-        for flag, values in self._multi.items():
+        for flag, values in self.multi.items():
             out = [a for a in out if not a.split("=", 1)[0] == flag]
             out.extend([flag, *values])
 

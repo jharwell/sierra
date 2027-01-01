@@ -35,31 +35,31 @@ class _StubCriteria(bc.UnivarBatchCriteria):
 
     def __init__(self, name, n, *, adds=0, rms=0):
         bc.BaseBatchCriteria.__init__(self, name, {}, pathlib.Path("/tmp/x"))
-        self._n = n
-        self._adds = adds
-        self._rms = rms
+        self.n = n
+        self.adds = adds
+        self.rms = rms
 
     def gen_attr_changelist(self):
         return [
             definition.AttrChangeSet(definition.AttrChange(".//a", "v", str(i)))
-            for i in range(self._n)
+            for i in range(self.n)
         ]
 
     def gen_exp_names(self):
-        return [f"c1-exp{i}" for i in range(self._n)]
+        return [f"c1-exp{i}" for i in range(self.n)]
 
     def gen_element_addlist(self):
         return [
             definition.ElementAddList(
                 definition.ElementAdd(".//p", "t", {"k": str(i)}, False)
             )
-            for i in range(self._adds)
+            for i in range(self.adds)
         ]
 
     def gen_tag_rmlist(self):
         return [
             definition.ElementRmList(definition.ElementRm(".//p", f"t{i}"))
-            for i in range(self._rms)
+            for i in range(self.rms)
         ]
 
 
@@ -73,10 +73,10 @@ class _StubCriteria2(_StubCriteria):
 
     def __init__(self, name, n, agents, adds=0, rms=0):
         _StubCriteria.__init__(self, name, n)
-        self._agents = agents
+        self.agents = agents
 
     def n_agents(self, exp_num):
-        return self._agents[exp_num]
+        return self.agents[exp_num]
 
 
 class _ScenarioCriteria(_StubCriteria):

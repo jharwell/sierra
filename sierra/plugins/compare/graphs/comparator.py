@@ -61,7 +61,7 @@ class BaseComparator:
         self.logger = logging.getLogger(__name__)
 
         # Comparisons which this invocation has already started to write
-        self._started: set[tuple[pathlib.Path, str]] = set()
+        self.started: set[tuple[pathlib.Path, str]] = set()
 
     def output_roots(
         self,
@@ -86,8 +86,8 @@ class BaseComparator:
         for path in (roots.graph_root, roots.csv_root, roots.model_root):
             utils.dir_create_checked(path, exist_ok=True)
 
-        if (roots.root, dest) not in self._started:
-            self._started.add((roots.root, dest))
+        if (roots.root, dest) not in self.started:
+            self.started.add((roots.root, dest))
 
             # With two batch criteria there is a number after the name
             index = "" if primary_axis is None else r"_\d+"

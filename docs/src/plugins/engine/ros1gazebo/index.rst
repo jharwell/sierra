@@ -91,6 +91,11 @@ reproducability.  By default SIERRA does not overwrite its generated random
 seeds for each experiment once generated; you can override with
 :ref:`--no-preserve-seeds<src/reference/cli:sierra---preserve-seeds>`.
 
-.. NOTE:: The ``population_size`` batch criteria doesn't use these seeds to place
-          robots. So robots are in different positions each time you run stage 1,
-          which is then not idempotent (see :ref:`concepts/pipeline/idempotent`).
+The ``population_size`` batch criteria places robots randomly, but always in the same
+positions for the same ``--scenario`` and ``--batch-criteria``. So they don't change if
+you run stage 1 again, and are the same for all controllers. All runs in an experiment
+start from the same positions. Pass ``--no-preserve-seeds`` to get different ones.
+
+No two robots start at the same X,Y, unless there are more robots than positions in the
+arena, which are 1 apart. SIERRA warns about that. If you pass ``--robot-positions``, make
+sure that it has at least as many as there are robots.

@@ -40,6 +40,10 @@ class PopulationSize(
         size_list: List of integer system sizes defining the range of the
                    variable for the batch experiment.
 
+        positions: Possible starting positions for robots.
+
+        rng: Chooses which robot starts where.
+
     """
 
     def __init__(
@@ -50,6 +54,7 @@ class PopulationSize(
         robot: str,
         sizes: list[int],
         positions: list[Vector3D],
+        rng: tp.Optional[random.Random] = None,
     ) -> None:
         population_size.PopulationSize.__init__(
             self, cli_arg, main_config, batch_input_root
@@ -57,6 +62,7 @@ class PopulationSize(
         self.sizes = sizes
         self.robot = robot
         self.positions = positions
+        self.rng = rng or random.Random()
         self.logger = logging.getLogger(__name__)
         if len(positions) < self.sizes[-1]:
             self.logger.warning(
@@ -83,7 +89,7 @@ class PopulationSize(
             desc_cmd = f"$(find xacro)/xacro $(find {model_base}_description)/urdf/{model}.urdf.xacro"
             for s in self.sizes:
                 exp_adds = definition.ElementAddList()
-                pos_i = random.randint(0, len(self.positions) - 1)
+                pos_i = self.rng.randint(0, len(self.positions) - 1)
 
                 exp_adds.append(definition.ElementAdd(".", "master", {}, True))
                 exp_adds.append(
@@ -166,6 +172,12 @@ def factory(
     """Create a :class:`PopulationSize` derived class from the cmdline definition."""
     max_sizes = population_size.parse(cli_arg)
 
+    # Robots have to start in the same place each time stage 1 is run, or it
+    # wouldn't be idempotent. The controller is not part of the seed, so that all
+    # controllers start from the same positions, and can be compared.
+    scenario = kwargs.get("scenario", cmdopts["scenario"])
+    rng = random.Random(f"{scenario}/{cli_arg}" if cmdopts["preserve_seeds"] else None)
+
     if cmdopts["robot_positions"]:
         positions = [
             Vector3D.from_str(s, astype=float) for s in cmdopts["robot_positions"]
@@ -175,10 +187,14 @@ def factory(
         # place robots randomly within it.
         kw = utils.gen_scenario_spec(cmdopts, **kwargs)
 
-        xs = random.choices(range(0, kw["arena_x"]), k=max_sizes[-1])
-        ys = random.choices(range(0, kw["arena_y"]), k=max_sizes[-1])
-        zs = random.choices(range(0, kw["arena_z"]), k=max_sizes[-1])
-        positions = [Vector3D(x, y, z) for x, y, z in zip(xs, ys, zs)]
+        # No two robots can have the same X,Y, or they would overlap, or one
+        # would fall on top of the other. If there are more robots than that
+        # leaves space for, PopulationSize warns.
+        ground = [(x, y) for x in range(kw["arena_x"]) for y in range(kw["arena_y"])]
+        positions = [
+            Vector3D(x, y, rng.randrange(kw["arena_z"]))
+            for x, y in rng.sample(ground, k=min(max_sizes[-1], len(ground)))
+        ]
 
     return PopulationSize(
         cli_arg,
@@ -187,6 +203,7 @@ def factory(
         cmdopts["robot"],
         max_sizes,
         positions,
+        rng,
     )
 
 

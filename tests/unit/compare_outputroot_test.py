@@ -60,7 +60,7 @@ def _comparator():
     c.cmdopts = {"across": "controllers"}
     c.things = ["c1", "c2"]
     c.logger = logging.getLogger(__name__)
-    c._started = set()
+    c.started = set()
     return c
 
 

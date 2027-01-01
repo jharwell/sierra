@@ -21,14 +21,14 @@ class _ScaffoldStub(bc.XVarBatchCriteria):
 
     def __init__(self, chgs=0, adds=0, rms=0):
         self.name = "stub"
-        self._c, self._a, self._r = chgs, adds, rms
+        self.c, self.a, self.r = chgs, adds, rms
         self.criterias = []
         self.batch_input_root = pathlib.Path("/tmp/x")
 
     def gen_attr_changelist(self):
         return [
             definition.AttrChangeSet(definition.AttrChange(".//a", "v", str(i)))
-            for i in range(self._c)
+            for i in range(self.c)
         ]
 
     def gen_element_addlist(self):
@@ -36,13 +36,13 @@ class _ScaffoldStub(bc.XVarBatchCriteria):
             definition.ElementAddList(
                 definition.ElementAdd(".//p", "t", {"k": str(i)}, False)
             )
-            for i in range(self._a)
+            for i in range(self.a)
         ]
 
     def gen_tag_rmlist(self):
         return [
             definition.ElementRmList(definition.ElementRm(".//p", f"t{i}"))
-            for i in range(self._r)
+            for i in range(self.r)
         ]
 
 

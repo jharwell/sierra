@@ -41,13 +41,13 @@ class MonteCarlo(bc.UnivarBatchCriteria, bcbridge.IGraphable):
     ) -> None:
         bc.UnivarBatchCriteria.__init__(self, cli_arg, main_config, batch_input_root)
         self.attr_changes = []  # type: tp.List[definition.AttrChangeSet]
-        self._cardinality = cardinality  # type: int
+        self.n_replicates = cardinality  # type: int
 
     def gen_attr_changelist(self) -> list[definition.AttrChangeSet]:
         if not self.attr_changes:
             self.attr_changes = [
                 definition.AttrChangeSet(definition.NullMod())
-                for i in range(0, self._cardinality)
+                for i in range(0, self.n_replicates)
             ]
 
         return self.attr_changes
